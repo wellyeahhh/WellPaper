@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WellPaper Video</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #080c18;
+      user-select: none;
+    }
+
+    video {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #080c18;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <video id="bgVideo" autoplay loop playsinline muted preload="auto"></video>
+
+  <script>
+    (() => {
+      const video = document.getElementById('bgVideo');
+      const params = new URLSearchParams(window.location.search);
+      const file = params.get('file');
+      let isPaused = false;
+      let targetVolume = 0;
+      let targetPlaybackRate = 1.0;
+
+      if (file) {
+        video.src = `https://wellpaper.media/${encodeURIComponent(file)}`;
+      }
+
+      function applyAudioState() {
+        const clamped = Math.max(0, Math.min(1, targetVolume));
+        video.volume = clamped;
+        video.muted = clamped <= 0.001 || isPaused;
+      }
+
+      function applyPlaybackRate() {
+        video.playbackRate = targetPlaybackRate;
+      }
+
+      function tryPlay() {
+        if (isPaused || !video.src) {
+          return;
+        }
+        applyAudioState();
+        applyPlaybackRate();
+        const promise = video.play();
+        if (promise && typeof promise.catch === 'function') {
+          promise.catch(() => {
+            video.muted = true;
+            video.play().catch(() => {});
+          });
+        }
+      }
+
+      window.setPaused = function (paused) {
+        isPaused = Boolean(paused);
+        if (isPaused) {
+          video.pause();
+          video.muted = true;
+        } else {
+          tryPlay();
+        }
+      };
+
+      window.setVolume = function (volume) {
+        const num = Number(volume);
+        targetVolume = Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0;
+        applyAudioState();
+        if (!isPaused && video.paused) {
+          tryPlay();
+        }
+      };
+
+      window.setPlaybackRate = function (rate) {
+        const num = Number(rate);
+        targetPlaybackRate = Number.isFinite(num) ? Math.max(0.25, Math.min(2.0, num)) : 1.0;
+        applyPlaybackRate();
+      };
+
+      window.setFitMode = function (mode) {
+        const allowed = ['cover', 'contain', 'fill'];
+        const normalized = typeof mode === 'string' ? mode.toLowerCase() : 'cover';
+        video.style.objectFit = allowed.includes(normalized) ? normalized : 'cover';
+      };
+
+      video.addEventListener('loadedmetadata', applyPlaybackRate);
+      video.addEventListener('play', applyPlaybackRate);
+      video.addEventListener('canplay', () => {
+        applyPlaybackRate();
+        if (!isPaused) {
+          tryPlay();
+        }
+      });
+
+      applyAudioState();
+      applyPlaybackRate();
+      tryPlay();
+    })();
+  </script>
+</body>
+</html>

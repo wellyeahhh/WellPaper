@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WellPaper — Hexagon Pulse</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #080b12; user-select: none; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d');
+      const HEX_R = 44;
+      let width = 0, height = 0, dpr = 1;
+      let isPaused = false, rafId = null, lastFrame = 0, maxFps = 60;
+      let elapsed = 0;
+      let hexes = [];
+
+      function buildGrid() {
+        hexes = [];
+        const dx = HEX_R * 1.5;
+        const dy = HEX_R * Math.sqrt(3);
+        const cols = Math.ceil(width / dx) + 2;
+        const rows = Math.ceil(height / dy) + 2;
+
+        for (let c = -1; c < cols; c++) {
+          for (let r = -1; r < rows; r++) {
+            const x = c * dx;
+            const y = r * dy + (c % 2 !== 0 ? dy / 2 : 0);
+            hexes.push({
+              x, y,
+              phase: Math.random() * Math.PI * 2
+            });
+          }
+        }
+      }
+
+      function traceHex(cx, cy, radius) {
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const angle = (Math.PI / 3) * i;
+          const vx = cx + Math.cos(angle) * radius;
+          const vy = cy + Math.sin(angle) * radius;
+          if (i === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+      }
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.max(1, Math.floor(width * dpr));
+        canvas.height = Math.max(1, Math.floor(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        buildGrid();
+        if (isPaused) render();
+      }
+
+      function render() {
+        ctx.fillStyle = '#070a11';
+        ctx.fillRect(0, 0, width, height);
+
+        const p1x = width * (0.5 + Math.sin(elapsed * 0.25) * 0.22);
+        const p1y = height * (0.5 + Math.cos(elapsed * 0.2) * 0.18);
+        const p2x = width * (0.5 - Math.cos(elapsed * 0.18) * 0.26);
+        const p2y = height * (0.5 - Math.sin(elapsed * 0.22) * 0.2);
+
+        for (const h of hexes) {
+          const d1 = Math.hypot(h.x - p1x, h.y - p1y);
+          const d2 = Math.hypot(h.x - p2x, h.y - p2y);
+          const wave1 = Math.max(0, Math.sin(d1 * 0.015 - elapsed * 1.4));
+          const wave2 = Math.max(0, Math.sin(d2 * 0.018 - elapsed * 1.1));
+          const shimmer = 0.06 + 0.06 * Math.sin(elapsed * 0.9 + h.phase);
+          const intensity = Math.min(1, wave1 * 0.45 + wave2 * 0.35 + shimmer);
+
+          traceHex(h.x, h.y, HEX_R - 2.5);
+          ctx.fillStyle = `rgba(18, 28, 48, ${(0.4 + intensity * 0.35).toFixed(3)})`;
+          ctx.fill();
+
+          if (intensity > 0.28) {
+            ctx.strokeStyle = wave1 > wave2
+              ? `rgba(56, 189, 248, ${(intensity * 0.55).toFixed(3)})`
+              : `rgba(139, 92, 246, ${(intensity * 0.5).toFixed(3)})`;
+            ctx.lineWidth = 1.25;
+          } else {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+            ctx.lineWidth = 1;
+          }
+          ctx.stroke();
+        }
+      }
+
+      function frame(now) {
+        if (isPaused) { rafId = null; return; }
+        if (lastFrame === 0) lastFrame = now;
+        const minInterval = 1000 / maxFps;
+        if (now - lastFrame >= minInterval - 1) {
+          const dt = Math.min((now - lastFrame) / 1000, 0.06);
+          lastFrame = now;
+          elapsed += dt;
+          render();
+        }
+        rafId = requestAnimationFrame(frame);
+      }
+
+      window.setPaused = function (paused) {
+        isPaused = Boolean(paused);
+        if (isPaused) {
+          if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+          lastFrame = 0;
+        } else if (rafId === null) {
+          lastFrame = 0;
+          rafId = requestAnimationFrame(frame);
+        }
+      };
+
+      window.setMaxFps = function (fps) {
+        const n = Number(fps);
+        maxFps = n <= 30 ? 30 : 60;
+      };
+
+      window.addEventListener('resize', resize);
+      resize();
+      rafId = requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

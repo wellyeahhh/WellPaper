@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WellPaper — Live Photo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #080c18;
+      user-select: none;
+    }
+
+    .stage {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: #080c18;
+    }
+
+    #photo {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform-origin: center center;
+      transform: translate3d(0, 0, 0) scale(1.09);
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    #fx {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, transparent 56%, rgba(4, 6, 14, 0.34) 100%);
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <img id="photo" alt="" draggable="false" />
+    <canvas id="fx"></canvas>
+    <div class="vignette"></div>
+  </div>
+
+  <script>
+    (() => {
+      const photo = document.getElementById('photo');
+      const canvas = document.getElementById('fx');
+      const ctx = canvas.getContext('2d');
+      const params = new URLSearchParams(window.location.search);
+      const file = params.get('file');
+
+      if (file) {
+        photo.src = `https://wellpaper.media/${encodeURIComponent(file)}`;
+      }
+
+      let width = 0, height = 0, dpr = 1;
+      let isPaused = false;
+      let maxFps = 60;
+      let rafId = null;
+      let lastFrame = 0;
+      let elapsed = 0;
+
+      // 2.5D Parallax state
+      let targetX = 0, targetY = 0;
+      let currentX = 0, currentY = 0;
+      const MAX_SHIFT_X = 28;
+      const MAX_SHIFT_Y = 20;
+
+      // Overlay effect state: 'none' | 'particles' | 'snow' | 'rain' | 'sparks'
+      let currentEffect = 'particles';
+      let items = [];
+
+      function buildItems() {
+        items = [];
+        if (currentEffect === 'particles') {
+          for (let i = 0; i < 65; i++) {
+            items.push({
+              x: Math.random() * width,
+              y: Math.random() * height,
+              vx: (Math.random() - 0.5) * 18,
+              vy: -6 - Math.random() * 16,
+              r: 1.2 + Math.random() * 2.8,
+              alpha: 0.22 + Math.random() * 0.5,
+              phase: Math.random() * Math.PI * 2,
+              speed: 0.5 + Math.random() * 0.9
+            });
+          }
+        } else if (currentEffect === 'snow') {
+          for (let i = 0; i < 110; i++) {
+            const d = Math.random();
+            items.push({
+              x: Math.random() * width,
+              y: Math.random() * height,
+              r: 0.9 + d * 2.8,
+              vy: 20 + d * 48,
+              swayAmp: 12 + d * 24,
+              swaySpeed: 0.45 + Math.random() * 0.75,
+              phase: Math.random() * Math.PI * 2,
+              alpha: 0.28 + d * 0.6
+            });
+          }
+        } else if (currentEffect === 'rain') {
+          for (let i = 0; i < 95; i++) {
+            const d = Math.random();
+            items.push({
+              x: Math.random() * (width + 160),
+              y: Math.random() * height,
+              len: 14 + d * 26,
+              vy: 380 + d * 420,
+              vx: -65 - d * 55,
+              alpha: 0.14 + d * 0.28,
+              w: 0.8 + d * 0.9
+            });
+          }
+        } else if (currentEffect === 'sparks') {
+          for (let i = 0; i < 65; i++) {
+            items.push({
+              x: Math.random() * width,
+              y: Math.random() * height,
+              vx: (Math.random() - 0.5) * 30,
+              vy: -38 - Math.random() * 72,
+              r: 1.1 + Math.random() * 2.2,
+              phase: Math.random() * Math.PI * 2,
+              flicker: 2.2 + Math.random() * 3.4,
+              alpha: 0.45 + Math.random() * 0.5,
+              warm: Math.random() > 0.35
+            });
+          }
+        }
+      }
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.max(1, Math.floor(width * dpr));
+        canvas.height = Math.max(1, Math.floor(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        buildItems();
+        render();
+      }
+
+      function update(dt) {
+        elapsed += dt;
+
+        // Smooth exponential damping for parallax
+        const smooth = 1 - Math.exp(-5.2 * dt);
+        currentX += (targetX - currentX) * smooth;
+        currentY += (targetY - currentY) * smooth;
+
+        const breath = 1.09 + Math.sin(elapsed * 0.38) * 0.012;
+        const tx = -currentX * MAX_SHIFT_X;
+        const ty = -currentY * MAX_SHIFT_Y;
+        photo.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${breath.toFixed(4)})`;
+
+        if (currentEffect === 'particles') {
+          for (const p of items) {
+            p.x += (p.vx + Math.sin(elapsed * p.speed + p.phase) * 9) * dt;
+            p.y += p.vy * dt;
+            if (p.y < -15) { p.y = height + 15; p.x = Math.random() * width; }
+            if (p.x < -15) p.x = width + 15;
+            else if (p.x > width + 15) p.x = -15;
+          }
+        } else if (currentEffect === 'snow') {
+          for (const s of items) {
+            s.y += s.vy * dt;
+            s.x += Math.sin(elapsed * s.swaySpeed + s.phase) * s.swayAmp * dt;
+            if (s.y > height + 10) { s.y = -10; s.x = Math.random() * width; }
+            if (s.x < -15) s.x = width + 15;
+            else if (s.x > width + 15) s.x = -15;
+          }
+        } else if (currentEffect === 'rain') {
+          for (const r of items) {
+            r.x += r.vx * dt;
+            r.y += r.vy * dt;
+            if (r.y > height + 40 || r.x < -60) {
+              r.x = Math.random() * (width + 220);
+              r.y = -20 - Math.random() * 100;
+            }
+          }
+        } else if (currentEffect === 'sparks') {
+          for (const sp of items) {
+            sp.x += (sp.vx + Math.sin(elapsed * 1.4 + sp.phase) * 20) * dt;
+            sp.y += sp.vy * dt;
+            if (sp.y < -20 || sp.x < -30 || sp.x > width + 30) {
+              sp.x = Math.random() * width;
+              sp.y = height + 10 + Math.random() * 60;
+            }
+          }
+        }
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, width, height);
+        if (currentEffect === 'none') return;
+
+        if (currentEffect === 'particles') {
+          for (const p of items) {
+            const twinkle = 0.72 + 0.28 * Math.sin(elapsed * p.speed * 1.8 + p.phase);
+            const a = p.alpha * twinkle;
+            const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3.8);
+            g.addColorStop(0, `rgba(255, 250, 240, ${(a * 0.9).toFixed(3)})`);
+            g.addColorStop(0.35, `rgba(210, 232, 255, ${(a * 0.35).toFixed(3)})`);
+            g.addColorStop(1, 'rgba(210, 232, 255, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r * 3.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (currentEffect === 'snow') {
+          for (const s of items) {
+            ctx.fillStyle = `rgba(240, 248, 255, ${s.alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (currentEffect === 'rain') {
+          ctx.lineCap = 'round';
+          for (const r of items) {
+            const dx = r.vx * 0.045;
+            const dy = r.len;
+            ctx.strokeStyle = `rgba(195, 228, 255, ${r.alpha.toFixed(3)})`;
+            ctx.lineWidth = r.w;
+            ctx.beginPath();
+            ctx.moveTo(r.x, r.y);
+            ctx.lineTo(r.x + dx, r.y + dy);
+            ctx.stroke();
+          }
+        } else if (currentEffect === 'sparks') {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          for (const sp of items) {
+            const flick = 0.55 + 0.45 * Math.sin(elapsed * sp.flicker + sp.phase);
+            const a = sp.alpha * flick;
+            const rgb = sp.warm ? '255, 168, 72' : '255, 220, 118';
+            const g = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, sp.r * 4.5);
+            g.addColorStop(0, `rgba(255, 248, 220, ${a.toFixed(3)})`);
+            g.addColorStop(0.3, `rgba(${rgb}, ${(a * 0.6).toFixed(3)})`);
+            g.addColorStop(1, `rgba(${rgb}, 0)`);
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(sp.x, sp.y, sp.r * 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      function frame(now) {
+        if (isPaused) { rafId = null; return; }
+        if (lastFrame === 0) lastFrame = now;
+        const minInterval = 1000 / maxFps;
+        if (now - lastFrame >= minInterval - 1) {
+          const dt = Math.min((now - lastFrame) / 1000, 0.06);
+          lastFrame = now;
+          update(dt);
+          render();
+        }
+        rafId = requestAnimationFrame(frame);
+      }
+
+      window.setParallaxTarget = function (nx, ny) {
+        const x = Number(nx);
+        const y = Number(ny);
+        if (Number.isFinite(x)) targetX = Math.max(-1, Math.min(1, x));
+        if (Number.isFinite(y)) targetY = Math.max(-1, Math.min(1, y));
+      };
+
+      window.setEffect = function (effect) {
+        const allowed = ['none', 'particles', 'snow', 'rain', 'sparks'];
+        const normalized = typeof effect === 'string' ? effect.toLowerCase() : 'particles';
+        currentEffect = allowed.includes(normalized) ? normalized : 'particles';
+        buildItems();
+        render();
+      };
+
+      window.setFitMode = function (mode) {
+        const allowed = ['cover', 'contain', 'fill'];
+        const normalized = typeof mode === 'string' ? mode.toLowerCase() : 'cover';
+        photo.style.objectFit = allowed.includes(normalized) ? normalized : 'cover';
+      };
+
+      window.setPaused = function (paused) {
+        isPaused = Boolean(paused);
+        if (isPaused) {
+          if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+          lastFrame = 0;
+        } else if (rafId === null) {
+          lastFrame = 0;
+          rafId = requestAnimationFrame(frame);
+        }
+      };
+
+      window.setMaxFps = function (fps) {
+        const n = Number(fps);
+        maxFps = n <= 30 ? 30 : 60;
+      };
+
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.addEventListener('message', (event) => {
+          const data = event.data;
+          if (typeof data === 'string' && data.startsWith('mouse:')) {
+            const parts = data.slice(6).split(',');
+            if (parts.length === 2) {
+              window.setParallaxTarget(parseFloat(parts[0]), parseFloat(parts[1]));
+            }
+          }
+        });
+      }
+
+      window.addEventListener('mousemove', (e) => {
+        if (width > 0 && height > 0) {
+          window.setParallaxTarget((e.clientX / width) * 2 - 1, (e.clientY / height) * 2 - 1);
+        }
+      });
+
+      window.addEventListener('resize', resize);
+      resize();
+      rafId = requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

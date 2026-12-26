@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WellPaper — Fireflies</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #061012; user-select: none; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d');
+      let width = 0, height = 0, dpr = 1;
+      let isPaused = false, rafId = null, lastFrame = 0, maxFps = 60;
+      let elapsed = 0;
+      let flies = [];
+
+      function createFly() {
+        const warm = Math.random() > 0.35;
+        return {
+          x: Math.random() * width,
+          y: Math.random() * height,
+          vx: (Math.random() - 0.5) * 26,
+          vy: (Math.random() - 0.5) * 20,
+          r: 1.8 + Math.random() * 2.8,
+          phase: Math.random() * Math.PI * 2,
+          blinkSpeed: 0.65 + Math.random() * 1.15,
+          driftPhase: Math.random() * Math.PI * 2,
+          color: warm ? [255, 214, 102] : [206, 250, 128]
+        };
+      }
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.max(1, Math.floor(width * dpr));
+        canvas.height = Math.max(1, Math.floor(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (flies.length === 0) {
+          for (let i = 0; i < 68; i++) flies.push(createFly());
+        }
+        if (isPaused) render();
+      }
+
+      function update(dt) {
+        elapsed += dt;
+        const pad = 40;
+        for (const f of flies) {
+          f.x += (f.vx + Math.sin(elapsed * 0.5 + f.driftPhase) * 14) * dt;
+          f.y += (f.vy + Math.cos(elapsed * 0.42 + f.driftPhase) * 12) * dt;
+          if (f.x < -pad) f.x = width + pad;
+          else if (f.x > width + pad) f.x = -pad;
+          if (f.y < -pad) f.y = height + pad;
+          else if (f.y > height + pad) f.y = -pad;
+        }
+      }
+
+      function render() {
+        // Misty night forest gradient
+        const bg = ctx.createLinearGradient(0, 0, 0, height);
+        bg.addColorStop(0, '#040a10');
+        bg.addColorStop(0.55, '#071419');
+        bg.addColorStop(1, '#0c1f1c');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, width, height);
+
+        // Soft drifting mist bands
+        const mist1 = ctx.createRadialGradient(
+          width * (0.35 + Math.sin(elapsed * 0.08) * 0.08),
+          height * 0.72, 0,
+          width * 0.35, height * 0.72, width * 0.55
+        );
+        mist1.addColorStop(0, 'rgba(30, 88, 78, 0.24)');
+        mist1.addColorStop(1, 'rgba(10, 30, 32, 0)');
+        ctx.fillStyle = mist1;
+        ctx.fillRect(0, 0, width, height);
+
+        const mist2 = ctx.createRadialGradient(
+          width * (0.72 - Math.cos(elapsed * 0.06) * 0.07),
+          height * 0.55, 0,
+          width * 0.72, height * 0.55, width * 0.48
+        );
+        mist2.addColorStop(0, 'rgba(24, 64, 72, 0.2)');
+        mist2.addColorStop(1, 'rgba(6, 20, 24, 0)');
+        ctx.fillStyle = mist2;
+        ctx.fillRect(0, 0, width, height);
+
+        // Warm glowing fireflies
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const f of flies) {
+          const glow = Math.pow(0.5 + 0.5 * Math.sin(elapsed * f.blinkSpeed + f.phase), 1.6);
+          const alpha = 0.14 + glow * 0.84;
+          const halo = f.r * (6.5 + glow * 4.5);
+          const [r, g, b] = f.color;
+
+          const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, halo);
+          grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${(alpha * 0.9).toFixed(3)})`);
+          grad.addColorStop(0.22, `rgba(${r}, ${g}, ${b}, ${(alpha * 0.36).toFixed(3)})`);
+          grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, halo, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = `rgba(255, 252, 224, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function frame(now) {
+        if (isPaused) { rafId = null; return; }
+        if (lastFrame === 0) lastFrame = now;
+        const minInterval = 1000 / maxFps;
+        if (now - lastFrame >= minInterval - 1) {
+          const dt = Math.min((now - lastFrame) / 1000, 0.06);
+          lastFrame = now;
+          update(dt);
+          render();
+        }
+        rafId = requestAnimationFrame(frame);
+      }
+
+      window.setPaused = function (paused) {
+        isPaused = Boolean(paused);
+        if (isPaused) {
+          if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+          lastFrame = 0;
+        } else if (rafId === null) {
+          lastFrame = 0;
+          rafId = requestAnimationFrame(frame);
+        }
+      };
+
+      window.setMaxFps = function (fps) {
+        const n = Number(fps);
+        maxFps = n <= 30 ? 30 : 60;
+      };
+
+      window.addEventListener('resize', resize);
+      resize();
+      rafId = requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

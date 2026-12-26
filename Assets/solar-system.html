@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WellPaper — Solar System</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #04060e; user-select: none; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d');
+      let width = 0, height = 0, dpr = 1;
+      let isPaused = false, rafId = null, lastFrame = 0, maxFps = 60;
+      let elapsed = 0;
+      let stars = [];
+
+      const PLANETS = [
+        { orbit: 0.085, size: 3.4, speed: 0.62, angle: 0.4, color: '#b0aba5' },
+        { orbit: 0.125, size: 5.2, speed: 0.44, angle: 1.8, color: '#eab676' },
+        { orbit: 0.175, size: 6.0, speed: 0.34, angle: 3.2, color: '#4ea8de', moon: true },
+        { orbit: 0.225, size: 4.5, speed: 0.26, angle: 5.1, color: '#e06d53' },
+        { orbit: 0.305, size: 11.5, speed: 0.16, angle: 0.9, color: '#d8b48a' },
+        { orbit: 0.385, size: 9.2, speed: 0.115, angle: 2.6, color: '#e8d09a', ring: true },
+        { orbit: 0.445, size: 6.4, speed: 0.082, angle: 4.4, color: '#7dd3fc' },
+        { orbit: 0.495, size: 6.0, speed: 0.062, angle: 5.8, color: '#6366f1' }
+      ];
+
+      function initStars() {
+        stars = [];
+        for (let i = 0; i < 160; i++) {
+          stars.push({
+            x: Math.random(),
+            y: Math.random(),
+            r: 0.5 + Math.random() * 1.2,
+            a: 0.2 + Math.random() * 0.65,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.max(1, Math.floor(width * dpr));
+        canvas.height = Math.max(1, Math.floor(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (stars.length === 0) initStars();
+        if (isPaused) render();
+      }
+
+      function render() {
+        const cx = width * 0.5;
+        const cy = height * 0.5;
+        const base = Math.min(width, height) * 0.94;
+
+        const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(width, height) * 0.72);
+        bg.addColorStop(0, '#0c1226');
+        bg.addColorStop(0.55, '#050812');
+        bg.addColorStop(1, '#020308');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, width, height);
+
+        // Background stars
+        for (const s of stars) {
+          const twinkle = 0.75 + 0.25 * Math.sin(elapsed * 0.8 + s.phase);
+          ctx.fillStyle = `rgba(226, 238, 255, ${(s.a * twinkle).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(s.x * width, s.y * height, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Subtle elliptical orbits
+        for (const p of PLANETS) {
+          const rx = base * p.orbit * 1.15;
+          const ry = base * p.orbit * 0.74;
+          ctx.strokeStyle = 'rgba(180, 210, 255, 0.11)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Sun glow
+        const sunR = Math.max(20, base * 0.042);
+        const sunGlow = ctx.createRadialGradient(cx, cy, sunR * 0.3, cx, cy, sunR * 4.2);
+        sunGlow.addColorStop(0, 'rgba(255, 224, 130, 0.6)');
+        sunGlow.addColorStop(0.35, 'rgba(255, 160, 64, 0.22)');
+        sunGlow.addColorStop(1, 'rgba(255, 120, 40, 0)');
+        ctx.fillStyle = sunGlow;
+        ctx.beginPath();
+        ctx.arc(cx, cy, sunR * 4.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        const sunCore = ctx.createRadialGradient(cx - sunR * 0.25, cy - sunR * 0.25, 0, cx, cy, sunR);
+        sunCore.addColorStop(0, '#fff7cc');
+        sunCore.addColorStop(0.6, '#fbbf24');
+        sunCore.addColorStop(1, '#ea580c');
+        ctx.fillStyle = sunCore;
+        ctx.beginPath();
+        ctx.arc(cx, cy, sunR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Planets
+        for (const p of PLANETS) {
+          const rx = base * p.orbit * 1.15;
+          const ry = base * p.orbit * 0.74;
+          const a = p.angle + elapsed * p.speed;
+          const px = cx + Math.cos(a) * rx;
+          const py = cy + Math.sin(a) * ry;
+
+          if (p.ring) {
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(-0.32);
+            ctx.strokeStyle = 'rgba(232, 208, 154, 0.65)';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, p.size * 2.15, p.size * 0.62, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(px, py, p.size, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Soft sunlit highlight
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+          ctx.beginPath();
+          ctx.arc(px - p.size * 0.28, py - p.size * 0.28, p.size * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (p.moon) {
+            const ma = elapsed * 1.9;
+            const mx = px + Math.cos(ma) * (p.size * 2.4);
+            const my = py + Math.sin(ma) * (p.size * 1.7);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.arc(mx, my, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      function frame(now) {
+        if (isPaused) { rafId = null; return; }
+        if (lastFrame === 0) lastFrame = now;
+        const minInterval = 1000 / maxFps;
+        if (now - lastFrame >= minInterval - 1) {
+          const dt = Math.min((now - lastFrame) / 1000, 0.06);
+          lastFrame = now;
+          elapsed += dt;
+          render();
+        }
+        rafId = requestAnimationFrame(frame);
+      }
+
+      window.setPaused = function (paused) {
+        isPaused = Boolean(paused);
+        if (isPaused) {
+          if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+          lastFrame = 0;
+        } else if (rafId === null) {
+          lastFrame = 0;
+          rafId = requestAnimationFrame(frame);
+        }
+      };
+
+      window.setMaxFps = function (fps) {
+        const n = Number(fps);
+        maxFps = n <= 30 ? 30 : 60;
+      };
+
+      window.addEventListener('resize', resize);
+      resize();
+      rafId = requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WellPaper — Starfield</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #03050c;
+      user-select: none;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="space"></canvas>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('space');
+      const ctx = canvas.getContext('2d');
+
+      const STAR_COUNT = 320;
+      const STAR_COLORS = [
+        [235, 244, 255],
+        [186, 230, 253],
+        [221, 214, 254],
+        [254, 243, 199],
+        [255, 255, 255]
+      ];
+
+      let width = 0;
+      let height = 0;
+      let cx = 0;
+      let cy = 0;
+      let dpr = 1;
+      let stars = [];
+      let isPaused = false;
+      let rafId = null;
+      let lastTime = 0;
+      let elapsed = 0;
+      let maxFps = 60;
+
+      function resetStar(star, randomDepth) {
+        star.x = (Math.random() - 0.5) * 2.2;
+        star.y = (Math.random() - 0.5) * 2.2;
+        star.z = randomDepth ? Math.random() : 1.0;
+        star.prevZ = star.z;
+        star.color = STAR_COLORS[Math.floor(Math.random() * STAR_COLORS.length)];
+        star.size = 0.65 + Math.random() * 1.45;
+      }
+
+      function initStars() {
+        stars = [];
+        for (let i = 0; i < STAR_COUNT; i++) {
+          const s = {};
+          resetStar(s, true);
+          stars.push(s);
+        }
+      }
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        cx = width * 0.5;
+        cy = height * 0.5;
+        canvas.width = Math.max(1, Math.floor(width * dpr));
+        canvas.height = Math.max(1, Math.floor(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (stars.length === 0) initStars();
+        if (isPaused) render();
+      }
+
+      function update(dt) {
+        elapsed += dt;
+        const speed = 0.16;
+        for (const s of stars) {
+          s.prevZ = s.z;
+          s.z -= speed * dt;
+          if (s.z <= 0.015) {
+            resetStar(s, false);
+          }
+        }
+      }
+
+      function render() {
+        const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(width, height) * 0.72);
+        bg.addColorStop(0, '#091024');
+        bg.addColorStop(0.5, '#050814');
+        bg.addColorStop(1, '#020308');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, width, height);
+
+        // Soft drifting nebula glows
+        const neb1X = cx + Math.sin(elapsed * 0.08) * width * 0.14;
+        const neb1Y = cy + Math.cos(elapsed * 0.06) * height * 0.1;
+        const n1 = ctx.createRadialGradient(neb1X, neb1Y, 0, neb1X, neb1Y, width * 0.36);
+        n1.addColorStop(0, 'rgba(56, 189, 248, 0.075)');
+        n1.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = n1;
+        ctx.fillRect(0, 0, width, height);
+
+        const neb2X = cx - Math.cos(elapsed * 0.07) * width * 0.18;
+        const neb2Y = cy + Math.sin(elapsed * 0.09) * height * 0.12;
+        const n2 = ctx.createRadialGradient(neb2X, neb2Y, 0, neb2X, neb2Y, width * 0.34);
+        n2.addColorStop(0, 'rgba(139, 92, 246, 0.07)');
+        n2.addColorStop(1, 'rgba(139, 92, 246, 0)');
+        ctx.fillStyle = n2;
+        ctx.fillRect(0, 0, width, height);
+
+        const fov = Math.max(width, height) * 0.48;
+
+        for (const s of stars) {
+          const sx = cx + (s.x / s.z) * fov;
+          const sy = cy + (s.y / s.z) * fov;
+          if (sx < -40 || sx > width + 40 || sy < -40 || sy > height + 40) {
+            if (s.z < 0.85) resetStar(s, false);
+            continue;
+          }
+
+          const px = cx + (s.x / s.prevZ) * fov;
+          const py = cy + (s.y / s.prevZ) * fov;
+          const depth = 1 - s.z;
+          const alpha = Math.min(1, Math.pow(depth, 0.8) * 1.15);
+          const radius = s.size * (0.35 + depth * 1.65);
+          const [r, g, b] = s.color;
+
+          ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${(alpha * 0.55).toFixed(3)})`;
+          ctx.lineWidth = Math.max(0.7, radius * 0.75);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(sx, sy);
+          ctx.stroke();
+
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function frame(now) {
+        if (isPaused) {
+          rafId = null;
+          return;
+        }
+        if (lastTime === 0) {
+          lastTime = now;
+        }
+        const minInterval = 1000 / maxFps;
+        if (now - lastTime >= minInterval - 1) {
+          const dt = Math.min((now - lastTime) / 1000, 0.05);
+          lastTime = now;
+
+          update(dt);
+          render();
+        }
+        rafId = requestAnimationFrame(frame);
+      }
+
+      window.setMaxFps = function (fps) {
+        const n = Number(fps);
+        maxFps = n <= 30 ? 30 : 60;
+      };
+
+      window.setPaused = function (paused) {
+        isPaused = Boolean(paused);
+        if (isPaused) {
+          if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+          lastTime = 0;
+        } else if (rafId === null) {
+          lastTime = 0;
+          rafId = requestAnimationFrame(frame);
+        }
+      };
+
+      window.addEventListener('resize', resize);
+      resize();
+      rafId = requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

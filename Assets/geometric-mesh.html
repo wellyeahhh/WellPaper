@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WellPaper — Geometric Mesh</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0e1a; user-select: none; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d');
+      const LINK_DIST = 165;
+      let width = 0, height = 0, dpr = 1;
+      let isPaused = false, rafId = null, lastFrame = 0, maxFps = 60;
+      let nodes = [];
+
+      function initNodes() {
+        nodes = [];
+        const count = Math.min(82, Math.max(48, Math.floor((width * height) / 26000)));
+        for (let i = 0; i < count; i++) {
+          nodes.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            vx: (Math.random() - 0.5) * 32,
+            vy: (Math.random() - 0.5) * 28,
+            r: 1.6 + Math.random() * 1.8
+          });
+        }
+      }
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.max(1, Math.floor(width * dpr));
+        canvas.height = Math.max(1, Math.floor(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        initNodes();
+        if (isPaused) render();
+      }
+
+      function update(dt) {
+        for (const n of nodes) {
+          n.x += n.vx * dt;
+          n.y += n.vy * dt;
+          if (n.x < 0) { n.x = 0; n.vx = Math.abs(n.vx); }
+          else if (n.x > width) { n.x = width; n.vx = -Math.abs(n.vx); }
+          if (n.y < 0) { n.y = 0; n.vy = Math.abs(n.vy); }
+          else if (n.y > height) { n.y = height; n.vy = -Math.abs(n.vy); }
+        }
+      }
+
+      function render() {
+        const bg = ctx.createRadialGradient(width * 0.5, height * 0.5, 0, width * 0.5, height * 0.5, Math.max(width, height) * 0.72);
+        bg.addColorStop(0, '#131b30');
+        bg.addColorStop(1, '#070a13');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, width, height);
+
+        const maxSq = LINK_DIST * LINK_DIST;
+
+        // Soft triangle fills + lines
+        for (let i = 0; i < nodes.length; i++) {
+          const a = nodes[i];
+          const neighbors = [];
+          for (let j = i + 1; j < nodes.length; j++) {
+            const b = nodes[j];
+            const dx = a.x - b.x;
+            const dy = a.y - b.y;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < maxSq) {
+              const t = 1 - Math.sqrt(dSq) / LINK_DIST;
+              ctx.strokeStyle = `rgba(96, 205, 255, ${(t * 0.34).toFixed(3)})`;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.stroke();
+              neighbors.push(b);
+            }
+          }
+
+          if (neighbors.length >= 2) {
+            for (let m = 0; m < neighbors.length - 1; m++) {
+              const b = neighbors[m];
+              const c = neighbors[m + 1];
+              const dx = b.x - c.x;
+              const dy = b.y - c.y;
+              const dSq = dx * dx + dy * dy;
+              if (dSq < maxSq) {
+                const t = 1 - Math.sqrt(dSq) / LINK_DIST;
+                ctx.fillStyle = `rgba(88, 150, 255, ${(t * 0.055).toFixed(3)})`;
+                ctx.beginPath();
+                ctx.moveTo(a.x, a.y);
+                ctx.lineTo(b.x, b.y);
+                ctx.lineTo(c.x, c.y);
+                ctx.closePath();
+                ctx.fill();
+              }
+            }
+          }
+        }
+
+        // Nodes
+        for (const n of nodes) {
+          ctx.fillStyle = 'rgba(180, 232, 255, 0.85)';
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function frame(now) {
+        if (isPaused) { rafId = null; return; }
+        if (lastFrame === 0) lastFrame = now;
+        const minInterval = 1000 / maxFps;
+        if (now - lastFrame >= minInterval - 1) {
+          const dt = Math.min((now - lastFrame) / 1000, 0.06);
+          lastFrame = now;
+          update(dt);
+          render();
+        }
+        rafId = requestAnimationFrame(frame);
+      }
+
+      window.setPaused = function (paused) {
+        isPaused = Boolean(paused);
+        if (isPaused) {
+          if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+          lastFrame = 0;
+        } else if (rafId === null) {
+          lastFrame = 0;
+          rafId = requestAnimationFrame(frame);
+        }
+      };
+
+      window.setMaxFps = function (fps) {
+        const n = Number(fps);
+        maxFps = n <= 30 ? 30 : 60;
+      };
+
+      window.addEventListener('resize', resize);
+      resize();
+      rafId = requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

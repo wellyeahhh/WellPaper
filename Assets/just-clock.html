@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WellPaper — Just Clock</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #090d18;
+      font-family: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", sans-serif;
+      color: #f4f6fb;
+      user-select: none;
+    }
+
+    .scene {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, #12182b 0%, #090d18 65%, #06080f 100%);
+      overflow: hidden;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(110px);
+      pointer-events: none;
+      opacity: 0.45;
+      will-change: transform;
+    }
+
+    .orb-1 {
+      width: 44vw;
+      height: 44vw;
+      left: 8%;
+      top: 10%;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.45), transparent 70%);
+      animation: floatOne 24s ease-in-out infinite alternate;
+    }
+
+    .orb-2 {
+      width: 40vw;
+      height: 40vw;
+      right: 10%;
+      bottom: 8%;
+      background: radial-gradient(circle, rgba(139, 92, 246, 0.42), transparent 70%);
+      animation: floatTwo 28s ease-in-out infinite alternate;
+    }
+
+    body.paused .orb {
+      animation-play-state: paused;
+    }
+
+    @keyframes floatOne {
+      0% { transform: translate3d(-4%, -2%, 0) scale(1); }
+      100% { transform: translate3d(6%, 5%, 0) scale(1.12); }
+    }
+
+    @keyframes floatTwo {
+      0% { transform: translate3d(3%, 4%, 0) scale(1.06); }
+      100% { transform: translate3d(-6%, -5%, 0) scale(0.95); }
+    }
+
+    .clock-wrap {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      padding: 40px 64px;
+      border-radius: 28px;
+      background: rgba(18, 22, 36, 0.34);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.42);
+    }
+
+    .time-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 14px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+
+    #timeMain {
+      font-size: clamp(72px, 12vw, 168px);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      background: linear-gradient(180deg, #ffffff 0%, #c7e7ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 10px 45px rgba(96, 205, 255, 0.14);
+    }
+
+    #timeSec {
+      font-size: clamp(24px, 3.2vw, 44px);
+      font-weight: 400;
+      color: rgba(140, 220, 255, 0.85);
+      min-width: 1.5ch;
+      text-align: left;
+    }
+
+    .divider {
+      width: 68px;
+      height: 2px;
+      margin: 22px auto 18px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, transparent, rgba(96, 205, 255, 0.8), transparent);
+    }
+
+    #dateText {
+      font-size: clamp(16px, 2vw, 26px);
+      font-weight: 400;
+      color: rgba(226, 232, 240, 0.82);
+      letter-spacing: 0.03em;
+    }
+  </style>
+</head>
+<body>
+  <div class="scene">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="clock-wrap">
+      <div class="time-row">
+        <span id="timeMain">00:00</span>
+        <span id="timeSec">00</span>
+      </div>
+      <div class="divider"></div>
+      <div id="dateText">—</div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const timeMain = document.getElementById('timeMain');
+      const timeSec = document.getElementById('timeSec');
+      const dateText = document.getElementById('dateText');
+      const dateFormatter = new Intl.DateTimeFormat('ru-RU', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      });
+
+      let timerId = null;
+      let isPaused = false;
+
+      function pad(n) {
+        return n < 10 ? `0${n}` : `${n}`;
+      }
+
+      function updateClock() {
+        const now = new Date();
+        timeMain.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        timeSec.textContent = pad(now.getSeconds());
+
+        const rawDate = dateFormatter.format(now);
+        dateText.textContent = rawDate.charAt(0).toUpperCase() + rawDate.slice(1);
+      }
+
+      function startTimer() {
+        if (timerId !== null) return;
+        updateClock();
+        timerId = setInterval(updateClock, 1000);
+      }
+
+      function stopTimer() {
+        if (timerId !== null) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      window.setPaused = function (paused) {
+        isPaused = Boolean(paused);
+        document.body.classList.toggle('paused', isPaused);
+        if (isPaused) {
+          stopTimer();
+        } else {
+          startTimer();
+        }
+      };
+
+      window.setMaxFps = function () {};
+
+      startTimer();
+    })();
+  </script>
+</body>
+</html>

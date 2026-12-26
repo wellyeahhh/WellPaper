@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WellPaper — Cyber Matrix</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040a07;
+      user-select: none;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 45%, rgba(0, 40, 26, 0.08) 0%, rgba(2, 6, 4, 0.65) 100%);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="matrix"></canvas>
+  <div class="vignette"></div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('matrix');
+      const ctx = canvas.getContext('2d');
+
+      const CHARS = '0123456789ABCDEFアイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホ';
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let streams = [];
+      let isPaused = false;
+      let rafId = null;
+      let lastTime = 0;
+      let maxFps = 60;
+
+      function createStream(x, fontSize, layer) {
+        const len = Math.floor(10 + Math.random() * 18);
+        const chars = [];
+        for (let i = 0; i < len; i++) {
+          chars.push(CHARS[Math.floor(Math.random() * CHARS.length)]);
+        }
+        return {
+          x,
+          y: Math.random() * (height + 400) - 200,
+          speed: (layer === 0 ? 45 : 85) + Math.random() * (layer === 0 ? 40 : 75),
+          fontSize,
+          layer,
+          chars,
+          mutateTimer: Math.random() * 0.2,
+          alphaScale: layer === 0 ? 0.35 : 0.85
+        };
+      }
+
+      function rebuildStreams() {
+        streams = [];
+        const bgStep = 26;
+        for (let x = 8; x < width; x += bgStep) {
+          streams.push(createStream(x, 14, 0));
+        }
+        const fgStep = 22;
+        for (let x = 4; x < width; x += fgStep) {
+          if (Math.random() > 0.18) {
+            streams.push(createStream(x, 17, 1));
+          }
+        }
+      }
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.max(1, Math.floor(width * dpr));
+        canvas.height = Math.max(1, Math.floor(height * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        rebuildStreams();
+        if (isPaused) {
+          render();
+        }
+      }
+
+      function update(dt) {
+        for (const s of streams) {
+          s.y += s.speed * dt;
+          s.mutateTimer -= dt;
+          if (s.mutateTimer <= 0) {
+            s.mutateTimer = 0.08 + Math.random() * 0.18;
+            const idx = Math.floor(Math.random() * s.chars.length);
+            s.chars[idx] = CHARS[Math.floor(Math.random() * CHARS.length)];
+          }
+          const trailHeight = s.chars.length * (s.fontSize + 2);
+          if (s.y - trailHeight > height + 20) {
+            s.y = -Math.random() * 240;
+          }
+        }
+      }
+
+      function render() {
+        ctx.fillStyle = '#040a07';
+        ctx.fillRect(0, 0, width, height);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+
+        for (const s of streams) {
+          const step = s.fontSize + 2;
+          ctx.font = `${s.layer === 1 ? '600' : '400'} ${s.fontSize}px "Cascadia Mono", Consolas, monospace`;
+
+          for (let i = 0; i < s.chars.length; i++) {
+            const cy = s.y - i * step;
+            if (cy < -step || cy > height + step) {
+              continue;
+            }
+
+            if (i === 0) {
+              ctx.fillStyle = `rgba(210, 255, 232, ${(0.95 * s.alphaScale).toFixed(3)})`;
+            } else {
+              const fade = Math.pow(1 - i / s.chars.length, 1.45) * s.alphaScale;
+              if (fade < 0.03) continue;
+              const g = Math.floor(170 + (1 - i / s.chars.length) * 65);
+              ctx.fillStyle = `rgba(38, ${g}, 125, ${fade.toFixed(3)})`;
+            }
+
+            ctx.fillText(s.chars[i], s.x, cy);
+          }
+        }
+      }
+
+      function frame(now) {
+        if (isPaused) {
+          rafId = null;
+          return;
+        }
+        if (lastTime === 0) {
+          lastTime = now;
+        }
+        const minInterval = 1000 / maxFps;
+        if (now - lastTime >= minInterval - 1) {
+          const dt = Math.min((now - lastTime) / 1000, 0.05);
+          lastTime = now;
+
+          update(dt);
+          render();
+        }
+        rafId = requestAnimationFrame(frame);
+      }
+
+      window.setMaxFps = function (fps) {
+        const n = Number(fps);
+        maxFps = n <= 30 ? 30 : 60;
+      };
+
+      window.setPaused = function (paused) {
+        isPaused = Boolean(paused);
+        if (isPaused) {
+          if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+          lastTime = 0;
+        } else if (rafId === null) {
+          lastTime = 0;
+          rafId = requestAnimationFrame(frame);
+        }
+      };
+
+      window.addEventListener('resize', resize);
+      resize();
+      rafId = requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
