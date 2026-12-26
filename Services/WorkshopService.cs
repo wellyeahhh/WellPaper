@@ -15,7 +15,7 @@ namespace WellPaper.Services
 {
     public sealed class WorkshopService
     {
-        public const string DefaultCatalogUrl = "https://raw.githubusercontent.com/wellyeah/WellPaper-Workshop/main/catalog.json";
+        public const string DefaultCatalogUrl = "https://raw.githubusercontent.com/wellyeahhh/WellPaper-Workshop/main/catalog.json";
 
         private static readonly HttpClient Http = new HttpClient
         {
