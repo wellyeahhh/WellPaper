@@ -1,6 +1,6 @@
 <div align="center">
   <img src="Assets/logo.png" alt="WellPaper Logo" width="112" />
-  <h1>WellPaper 1.1</h1>
+  <h1>WellPaper 1.2</h1>
   <p>
     <strong>Современные живые обои для Windows 10 / 11 в стиле Fluent Design</strong><br />
     <em>Modern live wallpaper engine for Windows 10 / 11 with a Windows 11 Fluent Design UI</em>
