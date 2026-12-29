@@ -1,0 +1,306 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- Brand & Navigation -->
+    <sys:String x:Key="Str_Brand_Subtitle">Живые обои</sys:String>
+    <sys:String x:Key="Str_Nav_Menu">МЕНЮ</sys:String>
+    <sys:String x:Key="Str_Nav_Library">Библиотека</sys:String>
+    <sys:String x:Key="Str_Nav_Workshop">Мастерская</sys:String>
+    <sys:String x:Key="Str_Nav_Settings">Настройки</sys:String>
+    <sys:String x:Key="Str_Nav_Guide">Инструкция</sys:String>
+
+    <!-- Window buttons & Status -->
+    <sys:String x:Key="Str_Win_Minimize">Свернуть</sys:String>
+    <sys:String x:Key="Str_Win_Maximize">Развернуть</sys:String>
+    <sys:String x:Key="Str_Win_Restore">Восстановить</sys:String>
+    <sys:String x:Key="Str_Win_CloseToTray">Свернуть в трей</sys:String>
+
+    <sys:String x:Key="Str_Status_Active">Активно</sys:String>
+    <sys:String x:Key="Str_Status_Paused">Пауза</sys:String>
+    <sys:String x:Key="Str_Status_Locked">Экран заблокирован</sys:String>
+    <sys:String x:Key="Str_Status_GameRam">Игровой режим (ОЗУ)</sys:String>
+    <sys:String x:Key="Str_Status_GamePause">Автопауза (игра)</sys:String>
+    <sys:String x:Key="Str_Status_Battery">Пауза (от батареи)</sys:String>
+    <sys:String x:Key="Str_Status_LiveWallpapers">Живые обои</sys:String>
+
+    <sys:String x:Key="Str_Btn_Pause">Пауза</sys:String>
+    <sys:String x:Key="Str_Btn_Resume">Продолжить</sys:String>
+    <sys:String x:Key="Str_Btn_Reset">Сбросить</sys:String>
+    <sys:String x:Key="Str_Btn_Cancel">Отмена</sys:String>
+    <sys:String x:Key="Str_Btn_Save">Сохранить</sys:String>
+    <sys:String x:Key="Str_Btn_Close">Закрыть</sys:String>
+    <sys:String x:Key="Str_Btn_Delete">Удалить</sys:String>
+    <sys:String x:Key="Str_Mute_Off">Звук выключен (нажмите, чтобы включить)</sys:String>
+    <sys:String x:Key="Str_Mute_OnFmt">Громкость: {0}% (нажмите, чтобы выключить звук)</sys:String>
+    <sys:String x:Key="Str_Toast_Muted">Звук выключен</sys:String>
+    <sys:String x:Key="Str_Toast_VolumeFmt">Громкость: {0}%</sys:String>
+
+    <!-- Library -->
+    <sys:String x:Key="Str_Lib_Title">Библиотека</sys:String>
+    <sys:String x:Key="Str_Lib_AddBtn">Добавить обои</sys:String>
+    <sys:String x:Key="Str_Lib_SearchPlaceholder">Поиск по названию...</sys:String>
+    <sys:String x:Key="Str_Lib_SubtitleFmt">{0} {1} • нажмите на карточку или перетащите файл сюда</sys:String>
+    <sys:String x:Key="Str_Lib_SubtitleFilteredFmt">Показано {0} из {1} • нажмите на карточку или перетащите файл сюда</sys:String>
+    <sys:String x:Key="Str_Lib_ItemOne">элемент</sys:String>
+    <sys:String x:Key="Str_Lib_ItemFew">элемента</sys:String>
+    <sys:String x:Key="Str_Lib_ItemMany">элементов</sys:String>
+
+    <sys:String x:Key="Str_Filter_All">Все</sys:String>
+    <sys:String x:Key="Str_Filter_Favorites">Избранное</sys:String>
+    <sys:String x:Key="Str_Filter_Ascii">ASCII</sys:String>
+    <sys:String x:Key="Str_Filter_BuiltIn">Встроенные</sys:String>
+    <sys:String x:Key="Str_Filter_Video">Видео</sys:String>
+    <sys:String x:Key="Str_Filter_Photo">Фото</sys:String>
+
+    <sys:String x:Key="Str_Sec_Ascii">Интерактивные ASCII</sys:String>
+    <sys:String x:Key="Str_Sec_MyLive">Мои живые обои</sys:String>
+    <sys:String x:Key="Str_Sec_MyPhoto">Мои обычные обои</sys:String>
+    <sys:String x:Key="Str_Sec_BuiltIn">Встроенные живые обои</sys:String>
+
+    <sys:String x:Key="Str_Lib_EmptyTitle">Ничего не найдено</sys:String>
+    <sys:String x:Key="Str_Lib_EmptySub">Измените запрос или выберите другой фильтр</sys:String>
+
+    <sys:String x:Key="Str_Card_Active">АКТИВНО</sys:String>
+    <sys:String x:Key="Str_Card_FavAdd">Добавить в избранное</sys:String>
+    <sys:String x:Key="Str_Card_FavRemove">Убрать из избранного</sys:String>
+    <sys:String x:Key="Str_Card_Rename">Переименовать</sys:String>
+    <sys:String x:Key="Str_Card_Delete">Удалить обои</sys:String>
+
+    <sys:String x:Key="Str_Badge_Interactive">ИНТЕРАКТИВНЫЕ</sys:String>
+    <sys:String x:Key="Str_Badge_BuiltIn">ВСТРОЕННЫЕ</sys:String>
+    <sys:String x:Key="Str_Badge_Video">ВИДЕО</sys:String>
+    <sys:String x:Key="Str_Badge_Html">HTML</sys:String>
+    <sys:String x:Key="Str_Badge_Photo">ФОТО</sys:String>
+    <sys:String x:Key="Str_Badge_Default">ОБОИ</sys:String>
+    <sys:String x:Key="Str_Sub_BuiltInAnim">Встроенная анимация</sys:String>
+    <sys:String x:Key="Str_Sub_LocalFile">Локальный файл</sys:String>
+
+    <!-- Built-in descriptions -->
+    <sys:String x:Key="Str_Desc_Aurora">Плавный градиент и летающие частицы</sys:String>
+    <sys:String x:Key="Str_Desc_AsciiEye">Интерактивный ASCII-глаз, следящий за курсором</sys:String>
+    <sys:String x:Key="Str_Desc_AsciiScorpion">Интерактивный ASCII-скорпион, ползущий за курсором и бьющий жалом</sys:String>
+    <sys:String x:Key="Str_Desc_AsciiButterfly">Интерактивная ASCII-бабочка с переливом палитр и живым терминалом</sys:String>
+    <sys:String x:Key="Str_Desc_AsciiSakuraVolcano">Японская ночь: сакура с вихрем лепестков и извергающийся вулкан</sys:String>
+    <sys:String x:Key="Str_Desc_Matrix">Мягкий цифровой дождь в стиле «Матрицы»</sys:String>
+    <sys:String x:Key="Str_Desc_NeonWaves">Плавные переливающиеся неоновые волны</sys:String>
+    <sys:String x:Key="Str_Desc_Starfield">Спокойный полёт сквозь глубокий космос</sys:String>
+    <sys:String x:Key="Str_Desc_JustClock">Живые часы с датой на тёмном фоне</sys:String>
+    <sys:String x:Key="Str_Desc_Synthwave">Ретро-сетка и неоновый закат</sys:String>
+    <sys:String x:Key="Str_Desc_RainyWindow">Капли дождя на тёмном стекле</sys:String>
+    <sys:String x:Key="Str_Desc_Fireflies">Тёплые светлячки в ночном тумане</sys:String>
+    <sys:String x:Key="Str_Desc_OceanBokeh">Мягкие световые блики в синих тонах</sys:String>
+    <sys:String x:Key="Str_Desc_GeometricMesh">Движущаяся сеть точек и линий</sys:String>
+    <sys:String x:Key="Str_Desc_LavaLamp">Мягкие перетекающие неоновые сферы</sys:String>
+    <sys:String x:Key="Str_Desc_Snowfall">Спокойный падающий снег в глубине</sys:String>
+    <sys:String x:Key="Str_Desc_HexagonPulse">Футуристичные соты с пульсацией света</sys:String>
+    <sys:String x:Key="Str_Desc_SakuraPetals">Падающие лепестки сакуры на закате</sys:String>
+    <sys:String x:Key="Str_Desc_SolarSystem">Минималистичная солнечная система</sys:String>
+
+    <!-- Interactive ASCII panel -->
+    <sys:String x:Key="Str_Ascii_TitleFmt">{0} — настройки</sys:String>
+    <sys:String x:Key="Str_Ascii_TitleDefault">Интерактивные обои — настройки</sys:String>
+    <sys:String x:Key="Str_Ascii_ThemeWhite">Белый</sys:String>
+    <sys:String x:Key="Str_Ascii_ThemeMatrix">Матрица</sys:String>
+    <sys:String x:Key="Str_Ascii_ThemeCyan">Циан</sys:String>
+    <sys:String x:Key="Str_Ascii_ThemeRed">Красный</sys:String>
+    <sys:String x:Key="Str_Ascii_Density">Плотность символов</sys:String>
+
+    <!-- Video ASCII panel -->
+    <sys:String x:Key="Str_VideoAscii_Title">ASCII-режим для видео</sys:String>
+    <sys:String x:Key="Str_VideoAscii_Sub">• конвертация в реальном времени</sys:String>
+    <sys:String x:Key="Str_VideoAscii_ColorOrig">Оригинал</sys:String>
+    <sys:String x:Key="Str_VideoAscii_ColorMatrix">Матрица</sys:String>
+    <sys:String x:Key="Str_VideoAscii_ColorRed">Красный</sys:String>
+    <sys:String x:Key="Str_VideoAscii_ColorCyan">Циан</sys:String>
+    <sys:String x:Key="Str_VideoAscii_ColorBw">Ч/Б</sys:String>
+    <sys:String x:Key="Str_VideoAscii_Symbols">Символы</sys:String>
+    <sys:String x:Key="Str_VideoAscii_CsFull">Оригинал 1.2</sys:String>
+    <sys:String x:Key="Str_VideoAscii_CsFullTip">Полный 70-символьный набор из v1.2</sys:String>
+    <sys:String x:Key="Str_VideoAscii_CsClassic">Классика</sys:String>
+    <sys:String x:Key="Str_VideoAscii_CsMinimal">Минимал</sys:String>
+    <sys:String x:Key="Str_VideoAscii_CsBlocks">Блоки</sys:String>
+    <sys:String x:Key="Str_VideoAscii_BgOpacity">Подложка фона</sys:String>
+    <sys:String x:Key="Str_VideoAscii_CursorGlow">Подсветка курсора</sys:String>
+    <sys:String x:Key="Str_VideoAscii_CursorGlowSub">мягкое проявление цвета вокруг мыши</sys:String>
+    <sys:String x:Key="Str_Toast_AsciiReset">Настройки ASCII сброшены</sys:String>
+
+    <!-- Workshop -->
+    <sys:String x:Key="Str_Ws_Title">Мастерская</sys:String>
+    <sys:String x:Key="Str_Ws_SubtitleOnline">Онлайн-каталог GitHub загружен • установка в один клик</sys:String>
+    <sys:String x:Key="Str_Ws_SubtitleOffline">Встроенный каталог Мастерской (оффлайн-режим) • установка в один клик</sys:String>
+    <sys:String x:Key="Str_Ws_SubtitleDefault">Каталог обоев с установкой в один клик</sys:String>
+    <sys:String x:Key="Str_Ws_SubtitleLoading">Загрузка каталога...</sys:String>
+    <sys:String x:Key="Str_Ws_SubtitleError">Не удалось обновить каталог</sys:String>
+    <sys:String x:Key="Str_Ws_SuggestBtn">Предложить обои</sys:String>
+    <sys:String x:Key="Str_Ws_RefreshBtn">Обновить каталог</sys:String>
+    <sys:String x:Key="Str_Ws_Empty">В этой категории пока нет обоев</sys:String>
+    <sys:String x:Key="Str_Ws_Download">Скачать</sys:String>
+    <sys:String x:Key="Str_Ws_Installed">Установлено ✓</sys:String>
+    <sys:String x:Key="Str_Ws_DownloadingFmt">Загрузка {0}%</sys:String>
+    <sys:String x:Key="Str_WsCat_All">Все</sys:String>
+    <sys:String x:Key="Str_WsCat_Anime">Аниме</sys:String>
+    <sys:String x:Key="Str_WsCat_Nature">Природа</sys:String>
+    <sys:String x:Key="Str_WsCat_Cyberpunk">Киберпанк</sys:String>
+    <sys:String x:Key="Str_WsCat_Minimalism">Минимализм</sys:String>
+    <sys:String x:Key="Str_WsCat_Space">Космос</sys:String>
+    <sys:String x:Key="Str_WsCat_Abstract">Абстракция</sys:String>
+
+    <!-- Settings -->
+    <sys:String x:Key="Str_Set_Title">Настройки</sys:String>
+    <sys:String x:Key="Str_Set_Subtitle">Управление воспроизведением и поведением WellPaper</sys:String>
+    <sys:String x:Key="Str_Set_SecPlayback">Воспроизведение</sys:String>
+    <sys:String x:Key="Str_Set_VolTitle">Громкость видео</sys:String>
+    <sys:String x:Key="Str_Set_VolDesc">По умолчанию видео воспроизводится без звука</sys:String>
+    <sys:String x:Key="Str_Set_VolMuted">0% (без звука)</sys:String>
+    <sys:String x:Key="Str_Set_SpeedTitle">Скорость видео</sys:String>
+    <sys:String x:Key="Str_Set_SpeedDesc">Скорость воспроизведения видео-обоев (0.25× – 2.0×)</sys:String>
+    <sys:String x:Key="Str_Set_SpeedNormalFmt">{0}× (обычная)</sys:String>
+    <sys:String x:Key="Str_Set_FitTitle">Режим заполнения</sys:String>
+    <sys:String x:Key="Str_Set_FitDesc">Как видео-обои масштабируются под размер экрана</sys:String>
+    <sys:String x:Key="Str_Set_FitCover">Заполнить экран</sys:String>
+    <sys:String x:Key="Str_Set_FitContain">Вместить целиком</sys:String>
+    <sys:String x:Key="Str_Set_FitFill">Растянуть</sys:String>
+    <sys:String x:Key="Str_Set_PhotoTitle">Живое фото (Live Photo)</sys:String>
+    <sys:String x:Key="Str_Set_PhotoDesc">2.5D-параллакс за курсором и атмосферный эффект поверх картинок (.jpg, .png, .webp)</sys:String>
+    <sys:String x:Key="Str_Set_PhotoNone">Без эффекта</sys:String>
+    <sys:String x:Key="Str_Set_PhotoParticles">Частицы</sys:String>
+    <sys:String x:Key="Str_Set_PhotoSnow">Снег</sys:String>
+    <sys:String x:Key="Str_Set_PhotoRain">Дождь</sys:String>
+    <sys:String x:Key="Str_Set_PhotoSparks">Искры</sys:String>
+    <sys:String x:Key="Str_Set_AdjTitle">Коррекция изображения</sys:String>
+    <sys:String x:Key="Str_Set_AdjDesc">Применяется в реальном времени через CSS-фильтры</sys:String>
+    <sys:String x:Key="Str_Set_Brightness">Яркость</sys:String>
+    <sys:String x:Key="Str_Set_Contrast">Контрастность</sys:String>
+    <sys:String x:Key="Str_Set_Saturation">Насыщенность</sys:String>
+    <sys:String x:Key="Str_Set_Blur">Размытие (Blur)</sys:String>
+
+    <sys:String x:Key="Str_Set_SecPlaylist">Плейлист</sys:String>
+    <sys:String x:Key="Str_Set_RotateTitle">Автосмена обоев</sys:String>
+    <sys:String x:Key="Str_Set_RotateDesc">Автоматически переключать обои по расписанию</sys:String>
+    <sys:String x:Key="Str_Set_RotateInterval">Интервал</sys:String>
+    <sys:String x:Key="Str_Set_Rotate15m">15 минут</sys:String>
+    <sys:String x:Key="Str_Set_Rotate30m">30 минут</sys:String>
+    <sys:String x:Key="Str_Set_Rotate1h">1 час</sys:String>
+    <sys:String x:Key="Str_Set_RotateStartup">При запуске</sys:String>
+    <sys:String x:Key="Str_Set_RotateSource">Источник</sys:String>
+    <sys:String x:Key="Str_Set_RotateFavs">Только избранное</sys:String>
+    <sys:String x:Key="Str_Set_RotateAll">Вся библиотека</sys:String>
+
+    <sys:String x:Key="Str_Set_SecPerf">Производительность и энергосбережение</sys:String>
+    <sys:String x:Key="Str_Set_AutoPauseTitle">Автопауза в полноэкранных приложениях и играх</sys:String>
+    <sys:String x:Key="Str_Set_AutoPauseDesc">Обои автоматически ставятся на паузу, чтобы не нагружать ПК</sys:String>
+    <sys:String x:Key="Str_Set_DeepGameTitle">Глубокая экономия ОЗУ в играх</sys:String>
+    <sys:String x:Key="Str_Set_DeepGameDesc">Усыпляет WebView2 во время игр, освобождая оперативную память и ГП</sys:String>
+    <sys:String x:Key="Str_Set_FpsTitle">Лимит кадров встроенных обоев</sys:String>
+    <sys:String x:Key="Str_Set_FpsDesc">Снижение до 30 FPS заметно уменьшает нагрузку на GPU и батарею</sys:String>
+    <sys:String x:Key="Str_Set_Fps30">30 FPS (экономия)</sys:String>
+    <sys:String x:Key="Str_Set_Fps60">60 FPS (плавно)</sys:String>
+    <sys:String x:Key="Str_Set_BatteryTitle">Пауза при работе от батареи</sys:String>
+    <sys:String x:Key="Str_Set_BatteryDesc">Приостанавливает обои, когда ноутбук не подключён к сети</sys:String>
+
+    <sys:String x:Key="Str_Set_SecSystem">Система</sys:String>
+    <sys:String x:Key="Str_Set_LangTitle">Язык интерфейса</sys:String>
+    <sys:String x:Key="Str_Set_LangDesc">Применяется мгновенно без перезапуска приложения</sys:String>
+    <sys:String x:Key="Str_Set_StartupTitle">Запускать вместе с Windows</sys:String>
+    <sys:String x:Key="Str_Set_StartupDesc">Сворачивается в системный трей при входе в систему</sys:String>
+
+    <sys:String x:Key="Str_Set_SecAbout">О приложении</sys:String>
+    <sys:String x:Key="Str_About_Subtitle">Живые обои для рабочего стола Windows</sys:String>
+    <sys:String x:Key="Str_About_DevLabel">Разработчик:</sys:String>
+    <sys:String x:Key="Str_About_TrayHint">Закрытие на крестик (×) сворачивает окно в трей — обои продолжают работать.</sys:String>
+    <sys:String x:Key="Str_About_ConfigPathFmt">Файл настроек: {0}</sys:String>
+    <sys:String x:Key="Str_About_Copyright">© 2026 wellyeah. Все права защищены.</sys:String>
+    <sys:String x:Key="Str_About_CheckUpdates">Проверить обновления</sys:String>
+    <sys:String x:Key="Str_About_Telegram">Telegram-канал</sys:String>
+    <sys:String x:Key="Str_About_Website">Сайт</sys:String>
+    <sys:String x:Key="Str_About_GitHub">GitHub</sys:String>
+
+    <!-- Guide -->
+    <sys:String x:Key="Str_Guide_Title">Инструкция</sys:String>
+    <sys:String x:Key="Str_Guide_Subtitle">Краткое руководство, как получить максимум от WellPaper</sys:String>
+    <sys:String x:Key="Str_Guide_C1Title">Как добавить свои обои</sys:String>
+    <sys:String x:Key="Str_Guide_C1Body">Нажмите кнопку «Добавить обои» в разделе «Библиотека» или просто перетащите файлы .mp4, .webm, .html, .jpg, .png и .webp из проводника прямо в окно. Картинки автоматически оживают в режиме Live Photo с параллаксом и эффектами, а онлайн-обои доступны во вкладке «Мастерская».</sys:String>
+    <sys:String x:Key="Str_Guide_C1Tip">Совет: наведите на карточку своих обоев, чтобы переименовать её (иконка карандаша), добавить в избранное или удалить.</sys:String>
+    <sys:String x:Key="Str_Guide_C2Title">Советы по выбору видео</sys:String>
+    <sys:String x:Key="Str_Guide_C2Body">Лучше всего подходят бесшовные зацикленные видео в формате .mp4 (H.264) или .webm с разрешением 1080p или 4K и соотношением сторон вашего монитора. Короткие циклы по 15–60 секунд дают плавную картинку при минимальной нагрузке на диск и видеокарту.</sys:String>
+    <sys:String x:Key="Str_Guide_C2Tip">В настройках можно выбрать режим заполнения (Заполнить, Вместить, Растянуть) и скорость от 0.25× до 2.0×.</sys:String>
+    <sys:String x:Key="Str_Guide_C3Title">Игровой режим и экономия ресурсов</sys:String>
+    <sys:String x:Key="Str_Guide_C3Body">Когда вы запускаете игру или видео на весь экран, WellPaper ставит обои на паузу и усыпляет WebView2 через TrySuspendAsync(), освобождая ОЗУ, ЦП и ГП. При выходе из полноэкранного режима анимация мгновенно возобновляется.</sys:String>
+    <sys:String x:Key="Str_Guide_C3Tip">Обои также автоматически засыпают при блокировке экрана (Win+L) и могут ставиться на паузу при работе ноутбука от батареи. Для встроенных сцен доступен лимит 30 FPS.</sys:String>
+    <sys:String x:Key="Str_Guide_C4Title">Управление из системного трея</sys:String>
+    <sys:String x:Key="Str_Guide_C4Body">При нажатии на крестик (×) WellPaper не закрывается, а сворачивается в системный трей возле часов — живые обои продолжают работать. Левый клик по иконке (или повторный запуск WellPaper.exe) снова открывает главное окно.</sys:String>
+    <sys:String x:Key="Str_Guide_C4Tip">Правый клик по иконке в трее открывает быстрое меню: «Открыть WellPaper», «Пауза / Продолжить обои» и «Выход».</sys:String>
+    <sys:String x:Key="Str_Guide_C5Title">Коррекция изображения</sys:String>
+    <sys:String x:Key="Str_Guide_C5Body">Если на ярких обоях плохо читаются подписи иконок рабочего стола, откройте «Настройки» → «Коррекция изображения». Уменьшите яркость до 75–85% или добавьте лёгкое размытие (Blur 2–6 px) — изменения применяются мгновенно.</sys:String>
+    <sys:String x:Key="Str_Guide_C5Tip">Кнопка «Сбросить» в один клик возвращает исходные значения фильтров.</sys:String>
+
+    <!-- Drag & Drop -->
+    <sys:String x:Key="Str_Drop_Title">Отпустите файл, чтобы добавить в WellPaper</sys:String>
+    <sys:String x:Key="Str_Drop_Sub">Поддерживаются .mp4, .webm, .html, .jpg, .png и .webp</sys:String>
+
+    <!-- Modals -->
+    <sys:String x:Key="Str_Rename_Title">Переименование обоев</sys:String>
+    <sys:String x:Key="Str_Rename_Sub">Укажите новое название для карточки</sys:String>
+
+    <sys:String x:Key="Str_Delete_Title">Удаление обоев</sys:String>
+    <sys:String x:Key="Str_Delete_Sub">Это действие нельзя отменить</sys:String>
+    <sys:String x:Key="Str_Delete_Question">Вы действительно хотите удалить эти обои?</sys:String>
+
+    <sys:String x:Key="Str_Suggest_Title">Предложить обои</sys:String>
+    <sys:String x:Key="Str_Suggest_Sub">Добавление в каталог Мастерской WellPaper</sys:String>
+    <sys:String x:Key="Str_Suggest_P1">Хочешь, чтобы твои обои появились в Мастерской WellPaper?</sys:String>
+    <sys:String x:Key="Str_Suggest_P2">Пришли файл (.mp4, .webm до 25 МБ или .html-сцену), название и свой ник — после проверки я добавлю их в каталог с указанием твоего авторства.</sys:String>
+    <sys:String x:Key="Str_Suggest_Telegram">Отправить в Telegram</sys:String>
+    <sys:String x:Key="Str_Suggest_GitHub">Создать заявку на GitHub</sys:String>
+
+    <!-- Update modal & status -->
+    <sys:String x:Key="Str_Update_TitleDefault">Доступно обновление WellPaper</sys:String>
+    <sys:String x:Key="Str_Update_TitleFmt">Доступно обновление WellPaper v{0}</sys:String>
+    <sys:String x:Key="Str_Update_Sub">Новая версия готова к установке</sys:String>
+    <sys:String x:Key="Str_Update_WhatsNew">Что нового:</sys:String>
+    <sys:String x:Key="Str_Update_DefaultNotes">Исправлены ошибки и улучшена стабильность</sys:String>
+    <sys:String x:Key="Str_Update_OpenGitHub">Открыть на GitHub</sys:String>
+    <sys:String x:Key="Str_Update_Later">Позже</sys:String>
+    <sys:String x:Key="Str_Update_Now">Обновить сейчас</sys:String>
+    <sys:String x:Key="Str_Update_Retry">Повторить</sys:String>
+    <sys:String x:Key="Str_Update_Downloading">Загрузка...</sys:String>
+    <sys:String x:Key="Str_Update_ProgressZero">Загрузка: 0%</sys:String>
+    <sys:String x:Key="Str_Update_ProgressFmt">Загрузка: {0:0}% · {1:0.0} / {2:0.0} МБ</sys:String>
+    <sys:String x:Key="Str_Update_ProgressMbFmt">Загрузка: {0:0.0} МБ</sys:String>
+    <sys:String x:Key="Str_Update_Launching">Запуск установщика...</sys:String>
+    <sys:String x:Key="Str_Update_Checking">Проверка...</sys:String>
+    <sys:String x:Key="Str_Update_UpToDate">У вас установлена последняя версия</sys:String>
+    <sys:String x:Key="Str_Update_CheckError">Не удалось проверить обновления</sys:String>
+    <sys:String x:Key="Str_Update_AvailableFmt">Доступно обновление v{0}</sys:String>
+    <sys:String x:Key="Str_Update_ErrDownloadFmt">Ошибка загрузки: {0}</sys:String>
+    <sys:String x:Key="Str_Update_ErrCorrupt">Файл обновления не найден или повреждён.</sys:String>
+    <sys:String x:Key="Str_Update_ErrEmpty">Загруженный файл обновления пуст.</sys:String>
+    <sys:String x:Key="Str_Update_ErrSave">Не удалось сохранить файл обновления.</sys:String>
+
+    <!-- Tray -->
+    <sys:String x:Key="Str_Tray_Open">Открыть WellPaper</sys:String>
+    <sys:String x:Key="Str_Tray_Pause">Пауза обоев</sys:String>
+    <sys:String x:Key="Str_Tray_Resume">Продолжить обои</sys:String>
+    <sys:String x:Key="Str_Tray_Exit">Выход</sys:String>
+
+    <!-- Toasts & Dialogs -->
+    <sys:String x:Key="Str_Toast_AppliedFmt">Обои применены: {0}</sys:String>
+    <sys:String x:Key="Str_Toast_AddedOne">Обои добавлены</sys:String>
+    <sys:String x:Key="Str_Toast_AddedManyFmt">Добавлено обоев: {0}</sys:String>
+    <sys:String x:Key="Str_Toast_Renamed">Название обновлено</sys:String>
+    <sys:String x:Key="Str_Toast_Deleted">Обои удалены</sys:String>
+    <sys:String x:Key="Str_Toast_FavAdded">Добавлено в избранное</sys:String>
+    <sys:String x:Key="Str_Toast_FavRemoved">Убрано из избранного</sys:String>
+    <sys:String x:Key="Str_Toast_WsOnline">Каталог обновлён (онлайн)</sys:String>
+    <sys:String x:Key="Str_Toast_WsOffline">Загружен встроенный каталог</sys:String>
+    <sys:String x:Key="Str_Toast_WsAddedFmt">Добавлено из Мастерской: {0}</sys:String>
+    <sys:String x:Key="Str_Toast_WsErrorFmt">Ошибка загрузки: {0}</sys:String>
+    <sys:String x:Key="Str_Toast_LinkError">Не удалось открыть ссылку</sys:String>
+    <sys:String x:Key="Str_Toast_FiltersReset">Фильтры сброшены</sys:String>
+    <sys:String x:Key="Str_Toast_FpsFmt">Лимит кадров: {0} FPS</sys:String>
+    <sys:String x:Key="Str_Toast_DebugStartup">Автозапуск защищён в Debug-сборке</sys:String>
+    <sys:String x:Key="Str_Dialog_SelectTitle">Выберите файл обоев</sys:String>
+    <sys:String x:Key="Str_Dialog_SelectFilter">Поддерживаемые обои (*.mp4;*.webm;*.html;*.htm;*.jpg;*.jpeg;*.png;*.webp)|*.mp4;*.webm;*.html;*.htm;*.jpg;*.jpeg;*.png;*.webp|Видео (*.mp4;*.webm)|*.mp4;*.webm|Изображения Live Photo (*.jpg;*.jpeg;*.png;*.webp)|*.jpg;*.jpeg;*.png;*.webp|HTML-страницы (*.html;*.htm)|*.html;*.htm|Все файлы (*.*)|*.*</sys:String>
+
+</ResourceDictionary>

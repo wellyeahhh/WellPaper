@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASCII Eye — WellPaper</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040407;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      // Full high-resolution ASCII luminance ramp
+      const RAMP = " .'`^\",:;Il!i><~+_-?][}{1)(|\\/*tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+      const RAMP_MAX = RAMP.length - 1;
+      const BG_CHARS = '.:;01|/\\+-';
+      const GLITCH_CHARS = '@#%*/\\!?$01+=~&';
+
+      // Two-tone palettes: sclera stays realistically white/cool-silver,
+      // selected theme colors the iris, subtle eye-hugging veins, and ambient background.
+      const THEMES = {
+        red: {
+          bg: [4, 3, 5],
+          bgDim: [36, 13, 18],
+          bgMid: [76, 22, 32],
+          lidDark: [40, 33, 37],
+          lidLight: [96, 82, 88],
+          sclera: [
+            [56, 54, 62],
+            [120, 118, 128],
+            [190, 188, 198],
+            [244, 242, 248]
+          ],
+          iris: [
+            [118, 12, 28],
+            [218, 28, 52],
+            [255, 96, 116]
+          ],
+          veinDim: [78, 18, 26],
+          vein: [204, 32, 50]
+        },
+        matrix: {
+          bg: [3, 5, 4],
+          bgDim: [12, 42, 20],
+          bgMid: [24, 96, 46],
+          lidDark: [24, 38, 30],
+          lidLight: [72, 98, 82],
+          sclera: [
+            [48, 60, 52],
+            [110, 130, 116],
+            [184, 206, 190],
+            [236, 250, 240]
+          ],
+          iris: [
+            [10, 112, 48],
+            [26, 226, 102],
+            [142, 255, 180]
+          ],
+          veinDim: [18, 64, 34],
+          vein: [44, 196, 98]
+        },
+        cyan: {
+          bg: [4, 4, 9],
+          bgDim: [18, 26, 54],
+          bgMid: [38, 68, 116],
+          lidDark: [30, 36, 48],
+          lidLight: [82, 98, 118],
+          sclera: [
+            [50, 56, 70],
+            [114, 126, 146],
+            [186, 200, 220],
+            [240, 246, 255]
+          ],
+          iris: [
+            [10, 110, 136],
+            [0, 218, 244],
+            [146, 250, 255]
+          ],
+          veinDim: [22, 62, 82],
+          vein: [56, 196, 232]
+        },
+        white: {
+          bg: [5, 4, 8],
+          bgDim: [32, 26, 42],
+          bgMid: [68, 58, 88],
+          lidDark: [36, 34, 44],
+          lidLight: [96, 92, 110],
+          sclera: [
+            [58, 56, 66],
+            [126, 124, 140],
+            [198, 198, 212],
+            [248, 248, 254]
+          ],
+          iris: [
+            [88, 76, 122],
+            [168, 158, 212],
+            [236, 232, 255]
+          ],
+          veinDim: [58, 42, 58],
+          vein: [164, 112, 144]
+        }
+      };
+
+      const ANGRY_IRIS = [
+        [136, 8, 24],
+        [246, 22, 44],
+        [255, 112, 84]
+      ];
+      const ANGRY_VEIN = [255, 34, 54];
+      const ANGRY_BG_DIM = [64, 10, 18];
+      const ANGRY_BG_MID = [132, 20, 32];
+
+      // 14 precomputed color buckets
+      const BUCKETS = 14;
+      const B_BG_DIM = 0;
+      const B_BG_MID = 1;
+      const B_LID_DARK = 2;
+      const B_LID_LIGHT = 3;
+      const B_SCLERA_0 = 4;
+      const B_SCLERA_1 = 5;
+      const B_SCLERA_2 = 6;
+      const B_SCLERA_3 = 7;
+      const B_IRIS_0 = 8;
+      const B_IRIS_1 = 9;
+      const B_IRIS_2 = 10;
+      const B_VEIN_DIM = 11;
+      const B_VEIN = 12;
+      const B_WHITE = 13;
+
+      const bucketChars = Array.from({ length: BUCKETS }, () => []);
+      const bucketX = Array.from({ length: BUCKETS }, () => []);
+      const bucketY = Array.from({ length: BUCKETS }, () => []);
+      const bucketLen = new Int32Array(BUCKETS);
+      const bucketColors = new Array(BUCKETS);
+
+      // Balanced top-center directional light so both left & right sclera stay clearly lit
+      const LIGHT_X = -0.14;
+      const LIGHT_Y = -0.42;
+      const LIGHT_Z = 0.896;
+
+      let paused = false;
+      let maxFps = 60;
+      let rafId = null;
+      let lastFrameMs = 0;
+      let lastRenderMs = 0;
+
+      let width = 1;
+      let height = 1;
+      let dpr = 1;
+
+      const IS_PREVIEW = new URLSearchParams(window.location.search).get('preview') === '1';
+      let themeKey = IS_PREVIEW ? 'red' : 'white';
+      let density = 50; // 0..100; 50 targets ~208 cols on 1920x1080 (~1.6x finer)
+      let cols = 208;
+      let rows = 100;
+      let cellW = 9;
+      let cellH = 10.5;
+      let fontSize = 10;
+
+      // Normalized cursor (0..1)
+      let targetMouseX = 0.5;
+      let targetMouseY = 0.5;
+      let gazeX = 0;
+      let gazeY = 0;
+      let pupilDilation = 1.0;
+
+      // Organic microsaccades
+      let sacX = 0;
+      let sacY = 0;
+      let sacTimer = 0;
+      let nextSacDelay = 1.1 + Math.random() * 1.4;
+
+      // Anatomical blink & click state
+      let blinkAmount = 0;
+      let blinkPhase = 'idle'; // 'idle' | 'closing' | 'opening'
+      let blinkTimer = 0;
+      let nextBlinkDelay = IS_PREVIEW ? 999 : (3.2 + Math.random() * 2.6);
+      let clickSquint = 0;
+      let veinPulse = 0;
+      let glitchTime = 0;
+
+      // Angry mode easter egg (5 rapid clicks within 2.5s)
+      const clickTimestamps = [];
+      let angryRemaining = 0;
+      let angryBlend = 0;
+
+      // Precomputed grid maps
+      let veinStrength = new Float32Array(1);
+      let veinCharArr = [];
+      let colPhase = new Float32Array(1);
+      let colSpeed = new Float32Array(1);
+      let colActive = new Uint8Array(1);
+      let sparkPhase = new Float32Array(1);
+
+      let lastColorTheme = '';
+      let lastColorAngryQ = -1;
+      let lastColorVeinQ = -1;
+
+      // Eye geometry cache
+      let eyeCx = 0;
+      let eyeCy = 0;
+      let sphereR = 100;
+      let apertureRx = 100;
+      let apertureRy = 50;
+
+      function hash2(ix, iy, seed) {
+        let n = (ix * 374761393 + iy * 668265263 + seed * 1442695041) | 0;
+        n = (n ^ (n >>> 13)) * 1274126177;
+        return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+      }
+
+      function seededRng(seed) {
+        let s = seed | 0;
+        return () => {
+          s = (s * 1664525 + 1013904223) | 0;
+          return ((s >>> 0) / 4294967296);
+        };
+      }
+
+      function lerpInt(a, b, t) {
+        return Math.round(a + (b - a) * t);
+      }
+
+      function mixRgbCss(a, b, t, alpha) {
+        const r = lerpInt(a[0], b[0], t);
+        const g = lerpInt(a[1], b[1], t);
+        const bl = lerpInt(a[2], b[2], t);
+        return alpha !== undefined ? `rgba(${r},${g},${bl},${alpha})` : `rgb(${r},${g},${bl})`;
+      }
+
+      function updateBucketColors(force) {
+        const angryQ = Math.round(angryBlend * 24);
+        const veinQ = Math.round(veinPulse * 12);
+        if (!force && lastColorTheme === themeKey && lastColorAngryQ === angryQ && lastColorVeinQ === veinQ) {
+          return;
+        }
+        lastColorTheme = themeKey;
+        lastColorAngryQ = angryQ;
+        lastColorVeinQ = veinQ;
+
+        const th = THEMES[themeKey] || THEMES.white;
+        const ab = angryBlend;
+        const vf = Math.min(1.0, ab * 0.95 + veinPulse * 0.85);
+
+        bucketColors[B_BG_DIM] = mixRgbCss(th.bgDim, ANGRY_BG_DIM, ab * 0.85, 0.72);
+        bucketColors[B_BG_MID] = mixRgbCss(th.bgMid, ANGRY_BG_MID, ab * 0.85, 0.78);
+
+        bucketColors[B_LID_DARK] = `rgb(${th.lidDark[0]},${th.lidDark[1]},${th.lidDark[2]})`;
+        bucketColors[B_LID_LIGHT] = `rgb(${th.lidLight[0]},${th.lidLight[1]},${th.lidLight[2]})`;
+
+        bucketColors[B_SCLERA_0] = `rgb(${th.sclera[0][0]},${th.sclera[0][1]},${th.sclera[0][2]})`;
+        bucketColors[B_SCLERA_1] = `rgb(${th.sclera[1][0]},${th.sclera[1][1]},${th.sclera[1][2]})`;
+        bucketColors[B_SCLERA_2] = `rgb(${th.sclera[2][0]},${th.sclera[2][1]},${th.sclera[2][2]})`;
+        bucketColors[B_SCLERA_3] = `rgb(${th.sclera[3][0]},${th.sclera[3][1]},${th.sclera[3][2]})`;
+
+        bucketColors[B_IRIS_0] = mixRgbCss(th.iris[0], ANGRY_IRIS[0], ab);
+        bucketColors[B_IRIS_1] = mixRgbCss(th.iris[1], ANGRY_IRIS[1], ab);
+        bucketColors[B_IRIS_2] = mixRgbCss(th.iris[2], ANGRY_IRIS[2], ab);
+
+        bucketColors[B_VEIN_DIM] = mixRgbCss(th.veinDim, ANGRY_VEIN, vf * 0.45, 0.85);
+        bucketColors[B_VEIN] = mixRgbCss(th.vein, ANGRY_VEIN, vf);
+        bucketColors[B_WHITE] = '#FFFFFF';
+      }
+
+      function densityToCols(w, d) {
+        const clamped = Math.max(0, Math.min(100, Number(d) || 0));
+        // ~1.6x finer default grid: on 1920px -> d=0: ~130, d=50: ~208, d=100: ~285
+        const baseAt1080 = 130 + (clamped / 100) * 155;
+        const scale = Math.max(0.68, Math.min(1.5, w / 1920));
+        return Math.max(96, Math.min(300, Math.round(baseAt1080 * scale)));
+      }
+
+      function dirChar(dx, dy) {
+        const ax = Math.abs(dx);
+        const ay = Math.abs(dy);
+        if (ax > ay * 1.9) return '-';
+        if (ay > ax * 1.9) return '|';
+        return (dx * dy) >= 0 ? '\\' : '/';
+      }
+
+      function buildProceduralMaps() {
+        const total = cols * rows;
+        veinStrength = new Float32Array(total);
+        veinCharArr = new Array(total);
+        sparkPhase = new Float32Array(total);
+
+        const rng = seededRng(20261229);
+
+        for (let i = 0; i < total; i++) {
+          sparkPhase[i] = rng() * Math.PI * 2;
+        }
+
+        // Background matrix columns (very sparse, slow, low contrast)
+        colPhase = new Float32Array(cols);
+        colSpeed = new Float32Array(cols);
+        colActive = new Uint8Array(cols);
+        for (let c = 0; c < cols; c++) {
+          colPhase[c] = rng() * rows * 1.8;
+          colSpeed[c] = 1.6 + rng() * 3.0;
+          colActive[c] = rng() > 0.68 ? 1 : 0;
+        }
+
+        // Short, organically curved veins hugging the eye corners and eyelid contour
+        function traceBranch(x, y, angle, length, thickness, depth, curveBias) {
+          let cx = x;
+          let cy = y;
+          let ang = angle;
+          const steps = Math.max(4, Math.round(length));
+
+          for (let s = 0; s < steps; s++) {
+            const dx = Math.cos(ang);
+            const dy = Math.sin(ang);
+            cx += dx * 0.78;
+            cy += dy * 0.66;
+
+            const ic = Math.round(cx);
+            const ir = Math.round(cy);
+            if (ic < 0 || ic >= cols || ir < 0 || ir >= rows) break;
+
+            const t = 1.0 - s / steps;
+            const val = thickness * (t * t * 0.85 + 0.15);
+            const idx = ir * cols + ic;
+            if (val > veinStrength[idx]) {
+              veinStrength[idx] = Math.min(1.0, val);
+              veinCharArr[idx] = t > 0.45 ? dirChar(dx * cellW, dy * cellH) : (t > 0.22 ? ':' : '.');
+            }
+
+            // Stronger organic curvature so branches hug the contour instead of sticking straight out
+            ang += curveBias + (rng() - 0.5) * 0.56;
+
+            if (depth < 2 && s > 2 && t > 0.28 && rng() < 0.17) {
+              const splitDir = rng() < 0.5 ? -1 : 1;
+              traceBranch(
+                cx,
+                cy,
+                ang + splitDir * (0.42 + rng() * 0.42),
+                (steps - s) * 0.56,
+                val * 0.72,
+                depth + 1,
+                curveBias * 0.7
+              );
+            }
+          }
+        }
+
+        const midCol = cols * 0.5;
+        const midRow = rows * 0.5;
+        const rxC = apertureRx / cellW;
+        const ryC = apertureRy / cellH;
+
+        // Compact, hugging vein seeds around inner/outer corners and upper/lower rims
+        const seeds = [
+          // Left corner (inner canthus)
+          { a: Math.PI - 0.22, x: -0.96, y: 0.04, len: rxC * 0.26, w: 0.92, curve: -0.045 },
+          { a: Math.PI + 0.28, x: -0.93, y: -0.08, len: rxC * 0.23, w: 0.85, curve: 0.05 },
+          { a: Math.PI - 0.62, x: -0.84, y: 0.22, len: rxC * 0.19, w: 0.76, curve: -0.06 },
+          { a: Math.PI + 0.68, x: -0.82, y: -0.22, len: rxC * 0.18, w: 0.74, curve: 0.06 },
+          // Right corner (outer canthus)
+          { a: 0.18, x: 0.96, y: 0.04, len: rxC * 0.28, w: 0.92, curve: 0.045 },
+          { a: -0.26, x: 0.92, y: -0.08, len: rxC * 0.24, w: 0.84, curve: -0.05 },
+          { a: 0.56, x: 0.84, y: 0.22, len: rxC * 0.20, w: 0.76, curve: 0.06 },
+          { a: -0.62, x: 0.82, y: -0.20, len: rxC * 0.19, w: 0.74, curve: -0.06 },
+          // Short subtle capillaries clinging to upper/lower arcs
+          { a: -Math.PI * 0.72, x: -0.58, y: -0.56, len: rxC * 0.16, w: 0.62, curve: 0.05 },
+          { a: -Math.PI * 0.28, x: 0.56, y: -0.56, len: rxC * 0.16, w: 0.62, curve: -0.05 },
+          { a: Math.PI * 0.74, x: -0.60, y: 0.50, len: rxC * 0.17, w: 0.64, curve: -0.05 },
+          { a: Math.PI * 0.26, x: 0.58, y: 0.50, len: rxC * 0.17, w: 0.64, curve: 0.05 },
+          { a: Math.PI * 0.58, x: -0.28, y: 0.84, len: rxC * 0.14, w: 0.58, curve: -0.04 },
+          { a: Math.PI * 0.42, x: 0.26, y: 0.84, len: rxC * 0.14, w: 0.58, curve: 0.04 }
+        ];
+
+        for (let i = 0; i < seeds.length; i++) {
+          const sd = seeds[i];
+          traceBranch(
+            midCol + sd.x * rxC,
+            midRow + sd.y * ryC * 1.05,
+            sd.a,
+            sd.len,
+            sd.w,
+            0,
+            sd.curve
+          );
+        }
+      }
+
+      function computeGrid() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = Math.max(1, window.innerWidth);
+        height = Math.max(1, window.innerHeight);
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        cols = densityToCols(width, density);
+        cellW = width / cols;
+        cellH = Math.max(7, cellW * 1.15);
+        rows = Math.max(24, Math.ceil(height / cellH));
+        fontSize = Math.max(7, Math.round(cellH * 0.94));
+
+        ctx.font = `600 ${fontSize}px Consolas, "Cascadia Mono", "Courier New", monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        eyeCx = width * 0.5;
+        eyeCy = height * 0.5;
+        apertureRx = Math.min(width * 0.31, height * 0.53);
+        apertureRy = apertureRx * 0.44;
+        sphereR = apertureRx * 0.90;
+
+        buildProceduralMaps();
+        updateBucketColors(true);
+      }
+
+      function applySettings(theme, newDensity) {
+        if (typeof theme === 'string' && Object.prototype.hasOwnProperty.call(THEMES, theme)) {
+          themeKey = theme;
+          updateBucketColors(true);
+        }
+        if (newDensity !== undefined && newDensity !== null && !Number.isNaN(Number(newDensity))) {
+          const nextDensity = Math.max(0, Math.min(100, Math.round(Number(newDensity))));
+          if (nextDensity !== density) {
+            density = nextDensity;
+            computeGrid();
+          }
+        }
+      }
+
+      function isInsideEye(nx, ny) {
+        const halfW = apertureRx / Math.max(1, width);
+        const halfH = (apertureRy * 1.25) / Math.max(1, height);
+        const dx = (nx - 0.5) / Math.max(0.05, halfW);
+        const dy = (ny - 0.5) / Math.max(0.05, halfH);
+        return (dx * dx + dy * dy) <= 1.25;
+      }
+
+      function triggerClick(nx, ny) {
+        if (!isInsideEye(nx, ny)) {
+          return;
+        }
+
+        clickSquint = 1.0;
+        veinPulse = 1.0;
+        glitchTime = Math.max(glitchTime, 0.28);
+        blinkPhase = 'closing';
+        blinkTimer = 0;
+
+        const now = performance.now();
+        clickTimestamps.push(now);
+        while (clickTimestamps.length > 0 && now - clickTimestamps[0] > 2500) {
+          clickTimestamps.shift();
+        }
+        if (clickTimestamps.length >= 5) {
+          clickTimestamps.length = 0;
+          angryRemaining = 3.0;
+          glitchTime = Math.max(glitchTime, 0.45);
+          veinPulse = 1.0;
+        }
+      }
+
+      function handleIncomingMessage(raw) {
+        let msg = raw;
+        if (typeof msg === 'string') {
+          try {
+            msg = JSON.parse(msg);
+          } catch {
+            return;
+          }
+        }
+        if (!msg || typeof msg !== 'object') {
+          return;
+        }
+
+        if (msg.type === 'mouse') {
+          if (typeof msg.x === 'number' && !Number.isNaN(msg.x)) {
+            targetMouseX = Math.max(0, Math.min(1, msg.x));
+          }
+          if (typeof msg.y === 'number' && !Number.isNaN(msg.y)) {
+            targetMouseY = Math.max(0, Math.min(1, msg.y));
+          }
+          if (msg.clicked === true) {
+            triggerClick(targetMouseX, targetMouseY);
+          }
+        } else if (msg.type === 'settings') {
+          applySettings(msg.theme, msg.density);
+        }
+      }
+
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.addEventListener('message', (event) => {
+          handleIncomingMessage(event.data);
+        });
+      }
+
+      // Direct browser events for standalone testing / debugging
+      window.addEventListener('mousemove', (e) => {
+        if (width > 0 && height > 0) {
+          targetMouseX = Math.max(0, Math.min(1, e.clientX / width));
+          targetMouseY = Math.max(0, Math.min(1, e.clientY / height));
+        }
+      }, { passive: true });
+
+      window.addEventListener('mousedown', (e) => {
+        if (e.button === 0 && width > 0 && height > 0) {
+          const nx = Math.max(0, Math.min(1, e.clientX / width));
+          const ny = Math.max(0, Math.min(1, e.clientY / height));
+          targetMouseX = nx;
+          targetMouseY = ny;
+          triggerClick(nx, ny);
+        }
+      }, { passive: true });
+
+      window.addEventListener('resize', computeGrid, { passive: true });
+
+      function pushCell(bucket, ch, x, y) {
+        const i = bucketLen[bucket];
+        bucketChars[bucket][i] = ch;
+        bucketX[bucket][i] = x;
+        bucketY[bucket][i] = y;
+        bucketLen[bucket] = i + 1;
+      }
+
+      function lidRimChar(nx, isUpper) {
+        // Thin, slope-aligned almond eyelid contour (no thick "===" bars)
+        const absNx = Math.abs(nx);
+        if (absNx < 0.24) return isUpper ? '_' : '.';
+        if (absNx < 0.52) return isUpper ? '-' : '_';
+        if (isUpper) {
+          return nx < 0 ? '/' : '\\';
+        }
+        return nx < 0 ? '\\' : '/';
+      }
+
+      function render(nowMs) {
+        if (paused) {
+          rafId = null;
+          return;
+        }
+
+        // Fixed ~32 FPS target (or 30 FPS limiter) for minimal CPU usage
+        const targetFps = Math.min(32, maxFps);
+        const minInterval = 1000 / targetFps;
+        if (lastRenderMs && (nowMs - lastRenderMs) < (minInterval - 1.5)) {
+          rafId = requestAnimationFrame(render);
+          return;
+        }
+
+        const dt = lastFrameMs ? Math.min(0.06, Math.max(0.001, (nowMs - lastFrameMs) / 1000)) : 0.031;
+        lastFrameMs = nowMs;
+        lastRenderMs = nowMs;
+        const t = nowMs * 0.001;
+
+        // Microsaccades for living gaze
+        if (IS_PREVIEW) {
+          sacX = 0;
+          sacY = 0;
+        } else {
+          sacTimer += dt;
+          if (sacTimer >= nextSacDelay) {
+            sacTimer = 0;
+            nextSacDelay = 0.9 + Math.random() * 1.9;
+            const amp = angryBlend > 0.2 ? 0.085 : 0.042;
+            sacX = (Math.random() - 0.5) * 2.0 * amp;
+            sacY = (Math.random() - 0.5) * 2.0 * amp * 0.7;
+          }
+        }
+
+        const idleDriftX = Math.sin(t * 0.73) * 0.014;
+        const idleDriftY = Math.cos(t * 0.57) * 0.010;
+
+        // Smooth inertia gaze lerp
+        const goalX = Math.max(-1, Math.min(1, (targetMouseX - 0.5) * 2.0 + sacX + idleDriftX));
+        const goalY = Math.max(-1, Math.min(1, (targetMouseY - 0.5) * 2.0 + sacY + idleDriftY));
+        const gazeLerp = 1 - Math.exp(-dt * 8.5);
+        gazeX += (goalX - gazeX) * gazeLerp;
+        gazeY += (goalY - gazeY) * gazeLerp;
+
+        // Dynamic pupil dilation (contracts when cursor is near eye center)
+        const cursorDist = Math.hypot(targetMouseX - 0.5, targetMouseY - 0.5) * 2.0;
+        const targetDilation = Math.max(0.76, Math.min(1.20, 0.76 + cursorDist * 0.36));
+        pupilDilation += (targetDilation - pupilDilation) * (1 - Math.exp(-dt * 5.0));
+
+        // Anatomical blink lifecycle every 3–6s
+        if (blinkPhase === 'idle') {
+          blinkTimer += dt;
+          if (blinkTimer >= nextBlinkDelay) {
+            blinkPhase = 'closing';
+            blinkTimer = 0;
+            nextBlinkDelay = 3.0 + Math.random() * 3.0;
+          }
+        } else if (blinkPhase === 'closing') {
+          blinkAmount += dt / 0.095;
+          if (blinkAmount >= 1) {
+            blinkAmount = 1;
+            blinkPhase = 'opening';
+          }
+        } else if (blinkPhase === 'opening') {
+          blinkAmount -= dt / 0.175;
+          if (blinkAmount <= 0) {
+            blinkAmount = 0;
+            blinkPhase = 'idle';
+          }
+        }
+
+        // Decay click squint, vein pulse & glitch
+        if (clickSquint > 0) clickSquint = Math.max(0, clickSquint - dt * 4.0);
+        if (veinPulse > 0) veinPulse = Math.max(0, veinPulse - dt * 1.45);
+        if (glitchTime > 0) glitchTime = Math.max(0, glitchTime - dt);
+
+        // Angry mode easter egg (5 rapid clicks -> 3s)
+        if (angryRemaining > 0) angryRemaining = Math.max(0, angryRemaining - dt);
+        const targetAngry = angryRemaining > 0 ? 1.0 : 0.0;
+        const angrySpeed = targetAngry > angryBlend ? 9.0 : 2.5;
+        angryBlend += (targetAngry - angryBlend) * (1 - Math.exp(-dt * angrySpeed));
+
+        updateBucketColors(false);
+
+        const th = THEMES[themeKey] || THEMES.white;
+        ctx.fillStyle = `rgb(${th.bg[0]},${th.bg[1]},${th.bg[2]})`;
+        ctx.fillRect(0, 0, width, height);
+
+        // Subtle tremor in angry mode / glitch
+        const tremor = angryBlend * 5.0 + (glitchTime > 0 ? 2.8 : 0);
+        const shakeX = tremor > 0 ? (Math.sin(t * 71.3) + Math.cos(t * 113.1)) * 0.5 * tremor : 0;
+        const shakeY = tremor > 0 ? (Math.cos(t * 83.7) + Math.sin(t * 129.9)) * 0.5 * tremor : 0;
+
+        const cx = eyeCx + shakeX;
+        const cy = eyeCy + shakeY;
+
+        // 3D gaze vector G and local tangent basis (U, V, G)
+        let gx = gazeX * 0.54;
+        let gy = gazeY * 0.38;
+        let gz = 1.0;
+        const gLen = Math.hypot(gx, gy, gz);
+        gx /= gLen; gy /= gLen; gz /= gLen;
+
+        const uLen = Math.hypot(gz, gx) || 1;
+        const ux = gz / uLen;
+        const uy = 0;
+        const uz = -gx / uLen;
+        const vx = gy * uz - gz * uy;
+        const vy = gz * ux - gx * uz;
+        const vz = gx * uy - gy * ux;
+
+        // Iris & pupil radii in tangent space
+        const irisRad = 0.435;
+        const pupilRadBase = 0.185 * pupilDilation;
+        const pupilRad = pupilRadBase * (1.0 - angryBlend * 0.62);
+
+        // Compact, round specular catchlight shifting slightly with gaze
+        const catchX = -0.13 + gx * 0.10;
+        const catchY = -0.15 + gy * 0.08;
+        const catchR = 0.056;
+        const catch2X = 0.12 + gx * 0.06;
+        const catch2Y = 0.14 + gy * 0.05;
+
+        // Anatomical blink: upper lid drops fast ~80%, lower rises slightly ~20%
+        const closedAmt = Math.min(1.0, Math.max(blinkAmount, clickSquint * 0.86));
+        const angrySquint = angryBlend * 0.32;
+        const upperCloseFrac = Math.min(0.84, closedAmt * 0.82);
+        const lowerCloseFrac = Math.min(0.24, closedAmt * 0.22);
+
+        const glitchSeed = Math.floor(nowMs / 44);
+        const glitchStr = Math.max(glitchTime > 0 ? glitchTime / 0.35 : 0, angryBlend * 0.22);
+        const bgTick = Math.floor(t * 1.3);
+        const veinFlare = Math.max(angryBlend, veinPulse);
+
+        for (let b = 0; b < BUCKETS; b++) bucketLen[b] = 0;
+
+        for (let row = 0; row < rows; row++) {
+          const py = (row + 0.5) * cellH;
+          const dy = py - cy;
+
+          let rowShift = 0;
+          let rowCorrupt = false;
+          if (glitchStr > 0.02) {
+            const rh = hash2(row, 31, glitchSeed);
+            if (rh > 1.0 - glitchStr * 0.24) {
+              rowShift = (hash2(row, 97, glitchSeed) - 0.5) * cellW * 7.5 * glitchStr;
+              rowCorrupt = rh > 1.0 - glitchStr * 0.10;
+            }
+          }
+
+          for (let col = 0; col < cols; col++) {
+            const px = (col + 0.5) * cellW;
+            const dx = px - cx;
+            const nx = dx / apertureRx;
+            const absNx = Math.abs(nx);
+            const idx = row * cols + col;
+
+            let upperY = -9999;
+            let lowerY = 9999;
+            let insideEye = false;
+
+            if (absNx < 1.0) {
+              // Sharply-pointed anatomical almond curve
+              const baseArc = Math.sqrt(Math.max(0, 1.0 - nx * nx));
+              const upperCurve = Math.pow(baseArc, 1.16);
+              const lowerCurve = Math.pow(baseArc, 1.30);
+
+              // Subtle asymmetry (inner corner slightly lower/tighter)
+              const asym = nx < 0 ? 0.04 * absNx : -0.015 * absNx;
+              const browSlant = angryBlend * (1.0 - absNx) * apertureRy * 0.26;
+
+              const openUpper = -apertureRy * upperCurve * (1.0 - angrySquint) + browSlant * 0.45 + asym * apertureRy;
+              const openLower = apertureRy * lowerCurve * (1.0 - angrySquint * 0.40) + asym * apertureRy;
+              const meetY = openUpper * 0.22 + openLower * 0.78;
+
+              upperY = openUpper + (meetY - openUpper) * upperCloseFrac;
+              lowerY = openLower + (meetY - openLower) * lowerCloseFrac;
+
+              insideEye = dy > upperY && dy < lowerY;
+            }
+
+            if (insideEye) {
+              // -------- 3D Eyeball Sphere Projection --------
+              const sx = dx / sphereR;
+              const sy = dy / sphereR;
+              const s2 = sx * sx + sy * sy;
+              const nz = s2 < 1.0 ? Math.sqrt(1.0 - s2) : 0.05;
+              const invN = s2 < 1.0 ? 1.0 : 1.0 / Math.sqrt(s2 + 0.0025);
+              const nX = sx * invN;
+              const nY = sy * invN;
+              const nZ = nz * invN;
+
+              const dotG = nX * gx + nY * gy + nZ * gz;
+              const lx = nX * ux + nY * uy + nZ * uz;
+              const ly = nX * vx + nY * vy + nZ * vz;
+              const localR = dotG > 0 ? Math.hypot(lx, ly) : 2.0;
+
+              // Balanced top-center diffuse light + gentle limb falloff
+              const diff = Math.max(0, nX * LIGHT_X + nY * LIGHT_Y + nZ * LIGHT_Z);
+              const limbFalloff = 0.50 + 0.50 * Math.pow(nZ, 0.55);
+
+              // Upper eyelid Ambient Occlusion (soft, natural shadow under upper lid)
+              const distFromTop = Math.max(0, dy - upperY);
+              const distFromBot = Math.max(0, lowerY - dy);
+              const aoTop = Math.min(1.0, 0.22 + Math.pow(distFromTop / Math.max(9, apertureRy * 0.54), 0.68) * 0.78);
+              const aoBot = Math.min(1.0, 0.64 + Math.pow(distFromBot / Math.max(7, apertureRy * 0.28), 0.66) * 0.36);
+              const aoCorner = Math.min(1.0, 0.54 + (1.0 - absNx * absNx) * 0.46);
+              const ao = aoTop * aoBot * aoCorner;
+
+              // Compact, round specular catchlight
+              const cd = Math.hypot(lx - catchX, ly - catchY);
+              if (cd < catchR) {
+                const ch = cd < catchR * 0.48 ? '@' : (cd < catchR * 0.78 ? 'O' : '*');
+                pushCell(B_WHITE, ch, px + rowShift, py);
+                continue;
+              }
+              const cd2 = Math.hypot(lx - catch2X, ly - catch2Y);
+              if (cd2 < 0.025) {
+                pushCell(B_WHITE, cd2 < 0.014 ? '*' : '.', px + rowShift, py);
+                continue;
+              }
+
+              // Iris & Pupil
+              if (localR < irisRad) {
+                const rn = localR / irisRad;
+
+                if (localR < pupilRad) {
+                  // Deep black pupil with very rare twinkling micro-sparkles
+                  const sp = sparkPhase[idx];
+                  const twinkle = Math.sin(t * 2.1 + sp) * Math.sin(t * 1.05 + sp * 1.7);
+                  if (twinkle > 0.968 && hash2(col, row, 7) > 0.56) {
+                    pushCell(B_WHITE, '.', px + rowShift, py);
+                  }
+                  continue;
+                }
+
+                // Crisp dark outer limbal ring
+                if (rn > 0.87) {
+                  const ringLum = (0.16 + diff * 0.16) * ao;
+                  if (ringLum > 0.05) {
+                    pushCell(B_LID_DARK, rn > 0.94 ? ':' : '#', px + rowShift, py);
+                  }
+                  continue;
+                }
+
+                // Dense, glowing, gap-free radial fibrous iris
+                const angle = Math.atan2(ly, lx);
+                const f1 = Math.sin(angle * 26.0 + Math.sin(rn * 8.0 + t * 0.28) * 0.55) * 0.5 + 0.5;
+                const f2 = Math.sin(angle * 49.0 - rn * 7.0) * 0.5 + 0.5;
+                const f3 = Math.cos(angle * 13.0 + t * (0.25 + angryBlend * 1.6)) * 0.5 + 0.5;
+                const innerGlow = Math.exp(-Math.pow((localR - (pupilRad + 0.036)) / 0.055, 2)) * 0.52;
+                const radialGrad = 0.50 + (1.0 - rn) * 0.42;
+                const fiber = f1 * 0.44 + f2 * 0.30 + f3 * 0.26;
+
+                let irisLum = (0.38 + fiber * 0.44) * radialGrad + innerGlow;
+                irisLum = Math.max(0.38, Math.min(1.0, irisLum * (0.62 + diff * 0.48) * Math.max(0.38, ao)));
+
+                const ca = Math.cos(angle);
+                const sa = Math.sin(angle);
+                let ch;
+                if (localR < pupilRad + 0.072) {
+                  // Vivid glowing inner ring around the pupil
+                  ch = f1 > 0.62 ? '@' : (f2 > 0.45 ? '#' : '*');
+                } else if (irisLum > 0.78) {
+                  ch = f2 > 0.55 ? '%' : '#';
+                } else if (irisLum > 0.62) {
+                  ch = f1 > 0.5 ? '*' : 'x';
+                } else if (Math.abs(ca) > Math.abs(sa) * 1.85) {
+                  ch = f2 > 0.5 ? '=' : '-';
+                } else if (Math.abs(sa) > Math.abs(ca) * 1.85) {
+                  ch = f2 > 0.5 ? '|' : '+';
+                } else if ((ca * sa) >= 0) {
+                  ch = f1 > 0.55 ? '\\' : '+';
+                } else {
+                  ch = f1 > 0.55 ? '/' : '+';
+                }
+
+                const irisBucket = (localR < pupilRad + 0.072 || irisLum > 0.72)
+                  ? B_IRIS_2
+                  : (irisLum > 0.50 ? B_IRIS_1 : B_IRIS_0);
+
+                if (rowCorrupt && hash2(col, row, glitchSeed) > 0.60) {
+                  ch = GLITCH_CHARS[(col * 5 + row * 11 + glitchSeed) % GLITCH_CHARS.length];
+                }
+                pushCell(irisBucket, ch, px + rowShift, py);
+                continue;
+              }
+
+              // -------- Fully Filled 3D Sclera (balanced top-center light) --------
+              let lum = (0.46 + diff * 0.58) * limbFalloff * ao;
+              lum += (hash2(col, row, 19) - 0.5) * 0.04;
+
+              // Warm/reddish inner corner (caruncle)
+              if (nx < -0.82) {
+                const caruncle = Math.min(1.0, (-nx - 0.82) / 0.18);
+                if (caruncle > 0.28 && hash2(col, row, 43) > 0.26) {
+                  const cIdx = Math.min(RAMP_MAX, Math.max(2, Math.round(lum * RAMP_MAX)));
+                  pushCell(veinFlare > 0.15 ? B_VEIN : B_VEIN_DIM, RAMP[cIdx], px + rowShift, py);
+                  continue;
+                }
+              }
+
+              // Delicate scleral capillary hints strictly near corners
+              const cornerFactor = Math.max(0, (absNx - 0.62) / 0.38);
+              const scleraVein = veinStrength[idx];
+              if (scleraVein > 0.30 && cornerFactor > 0.16 && (veinFlare > 0.08 || cornerFactor > 0.55)) {
+                pushCell(veinFlare > 0.18 ? B_VEIN : B_VEIN_DIM, veinCharArr[idx] || '-', px + rowShift, py);
+                continue;
+              }
+
+              lum = Math.max(0.08, Math.min(0.98, lum));
+              let ch = RAMP[Math.min(RAMP_MAX, Math.max(1, Math.round(lum * RAMP_MAX)))];
+              if (rowCorrupt && hash2(col, row, glitchSeed) > 0.66) {
+                ch = GLITCH_CHARS[(col * 7 + row * 13 + glitchSeed) % GLITCH_CHARS.length];
+              }
+
+              const sb = lum > 0.72 ? B_SCLERA_3 : (lum > 0.50 ? B_SCLERA_2 : (lum > 0.30 ? B_SCLERA_1 : B_SCLERA_0));
+              pushCell(sb, ch, px + rowShift, py);
+              continue;
+            }
+
+            // -------- Outside Eye: Thin Almond Rim, Subtle Crease, Hugging Veins & Background --------
+            const distFromLid = absNx < 1.01
+              ? Math.min(Math.abs(dy - upperY), Math.abs(dy - lowerY))
+              : Math.hypot(dx - Math.sign(dx) * apertureRx, dy);
+
+            // Thin, sharply-curved almond eyelid contour (no thick "===" stripes)
+            const isUpper = dy < (absNx < 1.0 ? (upperY + lowerY) * 0.5 : 0);
+            const rimThick = isUpper ? cellH * 0.72 : cellH * 0.52;
+            if (absNx < 1.01 && distFromLid < rimThick) {
+              const ch = lidRimChar(nx, isUpper);
+              pushCell(isUpper ? B_LID_LIGHT : B_LID_DARK, ch, px + rowShift, py);
+              continue;
+            }
+
+            // Thin, darker, eye-hugging branching veins (faint when calm, vivid on click/angry)
+            const vStr = veinStrength[idx];
+            if (vStr > 0.16 && distFromLid < apertureRy * 0.85) {
+              const threshold = Math.max(0.16, 0.56 - veinFlare * 0.36);
+              if (vStr >= threshold) {
+                let ch = veinCharArr[idx] || '.';
+                if (veinFlare <= 0.12 && ch !== '.' && ch !== ':' && vStr < 0.72) {
+                  ch = ':';
+                }
+                const bucket = (veinFlare > 0.16 && vStr > 0.28) ? B_VEIN : B_VEIN_DIM;
+                pushCell(bucket, ch, px + rowShift, py);
+                continue;
+              }
+            }
+
+            // Single very subtle upper eyelid crease (barely visible, frames the curve cleanly)
+            if (isUpper && absNx < 0.86) {
+              const creaseOffset = apertureRy * (0.26 + (1.0 - absNx * absNx) * 0.14);
+              const dCrease = Math.abs((upperY - creaseOffset) - dy);
+              if (dCrease < cellH * 0.45 && hash2(col, row, 11) > 0.38) {
+                pushCell(B_LID_DARK, absNx < 0.4 ? '.' : ':', px + rowShift, py);
+                continue;
+              }
+            }
+
+            // Minimal faint lower lid shading directly beneath center
+            if (!isUpper && absNx < 0.62 && distFromLid < apertureRy * 0.24 && hash2(col, row, 23) > 0.72) {
+              pushCell(B_LID_DARK, '.', px + rowShift, py);
+              continue;
+            }
+
+            // Very muted dark atmospheric background with sparse slow code columns
+            if (colActive[col]) {
+              const head = (colPhase[col] + t * colSpeed[col]) % (rows + 18);
+              const dHead = head - row;
+              if (dHead >= 0 && dHead < 12) {
+                const trail = 1.0 - dHead / 12;
+                const ch = BG_CHARS[(col * 3 + row + bgTick) % BG_CHARS.length];
+                pushCell(trail > 0.74 ? B_BG_MID : B_BG_DIM, ch, px, py);
+                continue;
+              }
+            }
+
+            // Occasional subtle ambient dot texture (low contrast, keeps desktop icons clear)
+            const bgNoise = hash2(col, row, 5);
+            if (bgNoise > 0.978) {
+              const twinkle = Math.sin(t * 0.85 + sparkPhase[idx]);
+              if (twinkle > 0.20) {
+                pushCell(B_BG_DIM, bgNoise > 0.993 ? ':' : '.', px, py);
+              }
+            }
+          }
+        }
+
+        // Render grouped by 14 precomputed color buckets (minimal fillStyle switches)
+        for (let b = 0; b < BUCKETS; b++) {
+          const count = bucketLen[b];
+          if (count === 0) continue;
+
+          ctx.fillStyle = bucketColors[b];
+          const chars = bucketChars[b];
+          const xs = bucketX[b];
+          const ys = bucketY[b];
+          for (let i = 0; i < count; i++) {
+            ctx.fillText(chars[i], xs[i], ys[i]);
+          }
+        }
+
+        rafId = requestAnimationFrame(render);
+      }
+
+      window.setPaused = (p) => {
+        paused = Boolean(p);
+        if (paused) {
+          if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+          lastFrameMs = 0;
+          lastRenderMs = 0;
+        } else if (rafId === null) {
+          rafId = requestAnimationFrame(render);
+        }
+      };
+
+      window.setMaxFps = (fps) => {
+        maxFps = Number(fps) <= 30 ? 30 : 60;
+      };
+
+      window.setAsciiEyeSettings = (theme, newDensity) => {
+        applySettings(theme, newDensity);
+      };
+
+      computeGrid();
+      if (IS_PREVIEW) {
+        targetMouseX = 0.5;
+        targetMouseY = 0.5;
+        gazeX = 0;
+        gazeY = 0;
+      }
+      rafId = requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>

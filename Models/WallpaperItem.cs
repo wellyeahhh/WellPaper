@@ -23,6 +23,7 @@ namespace WellPaper.Models
         private string? _description;
         private WallpaperKind _kind;
         private bool _isBuiltIn;
+        private bool _isInteractive;
         private bool _isSelected;
         private bool _isFavorite;
         private ImageSource? _thumbnail;
@@ -91,6 +92,19 @@ namespace WellPaper.Models
         }
 
         [JsonIgnore]
+        public bool IsInteractive
+        {
+            get => _isInteractive;
+            set
+            {
+                if (SetField(ref _isInteractive, value))
+                {
+                    OnPropertyChanged(nameof(TypeBadge));
+                }
+            }
+        }
+
+        [JsonIgnore]
         public bool IsSelected
         {
             get => _isSelected;
@@ -124,23 +138,31 @@ namespace WellPaper.Models
         public bool IsBuiltInPreview => Kind == WallpaperKind.BuiltInHtml;
 
         [JsonIgnore]
-        public string TypeBadge => Kind switch
-        {
-            WallpaperKind.BuiltInHtml => "ВСТРОЕННЫЕ",
-            WallpaperKind.Video => "ВИДЕО",
-            WallpaperKind.Html => "HTML",
-            WallpaperKind.Photo => "ФОТО",
-            _ => "ОБОИ"
-        };
+        public string TypeBadge => IsInteractive
+            ? Services.LocalizationService.Get("Str_Badge_Interactive")
+            : Kind switch
+            {
+                WallpaperKind.BuiltInHtml => Services.LocalizationService.Get("Str_Badge_BuiltIn"),
+                WallpaperKind.Video => Services.LocalizationService.Get("Str_Badge_Video"),
+                WallpaperKind.Html => Services.LocalizationService.Get("Str_Badge_Html"),
+                WallpaperKind.Photo => Services.LocalizationService.Get("Str_Badge_Photo"),
+                _ => Services.LocalizationService.Get("Str_Badge_Default")
+            };
 
         [JsonIgnore]
         public string Subtitle => Kind switch
         {
             WallpaperKind.BuiltInHtml when !string.IsNullOrWhiteSpace(Description) => Description,
-            WallpaperKind.BuiltInHtml => "Встроенная анимация",
+            WallpaperKind.BuiltInHtml => Services.LocalizationService.Get("Str_Sub_BuiltInAnim"),
             _ when !string.IsNullOrWhiteSpace(FilePath) => Path.GetFileName(FilePath),
-            _ => "Локальный файл"
+            _ => Services.LocalizationService.Get("Str_Sub_LocalFile")
         };
+
+        public void RefreshLocalizedProperties()
+        {
+            OnPropertyChanged(nameof(TypeBadge));
+            OnPropertyChanged(nameof(Subtitle));
+        }
 
         public event PropertyChangedEventHandler? PropertyChanged;
 

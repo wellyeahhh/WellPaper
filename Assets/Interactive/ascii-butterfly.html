@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASCII Butterfly — WellPaper</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040408;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      const POLLEN_CHARS = '*+·.~';
+
+      // 4 rich palettes recoloring butterfly, pollen, flowers, and terminal accents
+      const PALETTES = [
+        {
+          id: 'white',
+          name: 'VIOLET',
+          accentHex: '#D946EF',
+          wingDark:   [72, 22, 108],
+          wingEdge:   [192, 54, 240],
+          wingVein:   [242, 168, 255],
+          wingSpot:   [152, 232, 255],
+          wingCore:   [255, 244, 255],
+          flowerCore: [255, 228, 255],
+          flowerGlow: [217, 70, 239],
+          branch:     [42, 128, 124],
+          termTime:   [242, 142, 118],
+          termFn:     [188, 130, 255],
+          termParam:  [162, 166, 186],
+          termStatus: [94, 234, 212],
+          eventBg:    [176, 48, 220]
+        },
+        {
+          id: 'red',
+          name: 'AMBER',
+          accentHex: '#F59E0B',
+          wingDark:   [98, 42, 8],
+          wingEdge:   [245, 138, 16],
+          wingVein:   [255, 222, 112],
+          wingSpot:   [255, 198, 72],
+          wingCore:   [255, 251, 232],
+          flowerCore: [255, 244, 196],
+          flowerGlow: [245, 158, 11],
+          branch:     [68, 124, 92],
+          termTime:   [255, 148, 92],
+          termFn:     [110, 186, 255],
+          termParam:  [174, 168, 158],
+          termStatus: [253, 216, 86],
+          eventBg:    [232, 136, 18]
+        },
+        {
+          id: 'matrix',
+          name: 'JADE',
+          accentHex: '#10B981',
+          wingDark:   [10, 68, 48],
+          wingEdge:   [16, 188, 126],
+          wingVein:   [138, 255, 194],
+          wingSpot:   [182, 255, 96],
+          wingCore:   [236, 255, 246],
+          flowerCore: [224, 255, 236],
+          flowerGlow: [16, 185, 129],
+          branch:     [36, 132, 102],
+          termTime:   [238, 154, 104],
+          termFn:     [52, 222, 166],
+          termParam:  [148, 178, 168],
+          termStatus: [164, 248, 110],
+          eventBg:    [18, 178, 120]
+        },
+        {
+          id: 'cyan',
+          name: 'AZURE',
+          accentHex: '#06B6D4',
+          wingDark:   [12, 54, 92],
+          wingEdge:   [14, 172, 238],
+          wingVein:   [176, 234, 255],
+          wingSpot:   [126, 206, 255],
+          wingCore:   [240, 250, 255],
+          flowerCore: [224, 246, 255],
+          flowerGlow: [14, 165, 233],
+          branch:     [38, 118, 146],
+          termTime:   [240, 148, 124],
+          termFn:     [96, 196, 255],
+          termParam:  [154, 168, 192],
+          termStatus: [120, 236, 246],
+          eventBg:    [18, 148, 226]
+        }
+      ];
+
+      // 5 visual tiers for crisp batched 3D butterfly rendering
+      const T_DARK = 0;
+      const T_EDGE = 1;
+      const T_VEIN = 2;
+      const T_SPOT = 3;
+      const T_CORE = 4;
+
+      let paused = false;
+      let maxFps = 60;
+      let rafId = null;
+      let lastFrameMs = 0;
+      let lastRenderMs = 0;
+      let bootMs = performance.now();
+
+      let width = 1;
+      let height = 1;
+      let dpr = 1;
+
+      let density = 50; // 0..100 scales butterfly size & vertex detail gently
+      let wingSpan = 260;
+
+      // Smooth 0.5s palette interpolation state
+      const IS_PREVIEW = new URLSearchParams(window.location.search).get('preview') === '1';
+      let paletteIdx = IS_PREVIEW ? 1 : 0;
+      let fromPal = PALETTES[paletteIdx];
+      let toPal = PALETTES[paletteIdx];
+      let morphT = 1.0;
+      let curPal = null;
+
+      // Cursor tracking & idle perching state
+      let targetMouseX = 0.5;
+      let targetMouseY = 0.42;
+      let lastMoveMs = performance.now();
+      let mode = 'FOLLOW'; // 'FOLLOW' | 'APPROACH' | 'PERCH'
+      let targetFlowerIdx = 0;
+
+      // Butterfly 3D position & attitude
+      let posX = 640;
+      let posY = 380;
+      let velX = 0;
+      let velY = 0;
+      let yaw = 0;
+      let pitch = 0.35;
+      let roll = 0;
+      let flapPhase = 0;
+      let breathePhase = 0;
+      let sparkFlash = 0;
+
+      // 3D Butterfly vertex model (precomputed once per resize/density)
+      let modelPoints = []; // { x, y, z, side, wing, ch, tier }
+
+      // Batched projection buckets
+      const projChars = [[], [], [], [], []];
+      const projX = [[], [], [], [], []];
+      const projY = [[], [], [], [], []];
+      const projLen = [0, 0, 0, 0, 0];
+
+      // Lush 60–100 particle pollen cloud + click sparks
+      const particles = [];
+      let pollenAccum = 0;
+
+      // Corner branches & 5 blooming ASCII flowers
+      let branches = [];
+      let flowers = [];
+
+      // Full-height syntax-highlighted live console
+      let termLines = [];
+      let maxTermLines = 38;
+      let termFontSize = 11.5;
+      let termLineH = 18;
+      let logTimer = 0;
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function lerpRgb(a, b, t) {
+        return [
+          Math.round(lerp(a[0], b[0], t)),
+          Math.round(lerp(a[1], b[1], t)),
+          Math.round(lerp(a[2], b[2], t))
+        ];
+      }
+
+      function rgbCss(c, alpha) {
+        return alpha !== undefined
+          ? `rgba(${c[0]},${c[1]},${c[2]},${alpha.toFixed(3)})`
+          : `rgb(${c[0]},${c[1]},${c[2]})`;
+      }
+
+      function updateCurPalette() {
+        const s = morphT < 1.0 ? morphT * morphT * (3 - 2 * morphT) : 1.0;
+        curPal = {
+          wingDark:   lerpRgb(fromPal.wingDark,   toPal.wingDark,   s),
+          wingEdge:   lerpRgb(fromPal.wingEdge,   toPal.wingEdge,   s),
+          wingVein:   lerpRgb(fromPal.wingVein,   toPal.wingVein,   s),
+          wingSpot:   lerpRgb(fromPal.wingSpot,   toPal.wingSpot,   s),
+          wingCore:   lerpRgb(fromPal.wingCore,   toPal.wingCore,   s),
+          flowerCore: lerpRgb(fromPal.flowerCore, toPal.flowerCore, s),
+          flowerGlow: lerpRgb(fromPal.flowerGlow, toPal.flowerGlow, s),
+          branch:     lerpRgb(fromPal.branch,     toPal.branch,     s),
+          termTime:   lerpRgb(fromPal.termTime,   toPal.termTime,   s),
+          termFn:     lerpRgb(fromPal.termFn,     toPal.termFn,     s),
+          termParam:  lerpRgb(fromPal.termParam,  toPal.termParam,  s),
+          termStatus: lerpRgb(fromPal.termStatus, toPal.termStatus, s),
+          eventBg:    lerpRgb(fromPal.eventBg,    toPal.eventBg,    s)
+        };
+      }
+
+      function formatTimecode() {
+        const el = Math.max(0, performance.now() - bootMs);
+        const mins = Math.floor(el / 60000) % 100;
+        const secs = Math.floor(el / 1000) % 60;
+        const ms = Math.floor(el % 1000);
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
+      }
+
+      function pushTermLine(fnName, params, status, isEvent, eventText) {
+        termLines.push({
+          time: formatTimecode(),
+          fn: fnName,
+          params,
+          status,
+          isEvent: Boolean(isEvent),
+          eventText: eventText || '',
+          age: 0
+        });
+        while (termLines.length > maxTermLines) {
+          termLines.shift();
+        }
+      }
+
+      function switchPalette(nextIdx, logEvent) {
+        const oldName = toPal.name;
+        const target = ((nextIdx % PALETTES.length) + PALETTES.length) % PALETTES.length;
+        updateCurPalette();
+        fromPal = {
+          wingDark: curPal.wingDark.slice(),
+          wingEdge: curPal.wingEdge.slice(),
+          wingVein: curPal.wingVein.slice(),
+          wingSpot: curPal.wingSpot.slice(),
+          wingCore: curPal.wingCore.slice(),
+          flowerCore: curPal.flowerCore.slice(),
+          flowerGlow: curPal.flowerGlow.slice(),
+          branch: curPal.branch.slice(),
+          termTime: curPal.termTime.slice(),
+          termFn: curPal.termFn.slice(),
+          termParam: curPal.termParam.slice(),
+          termStatus: curPal.termStatus.slice(),
+          eventBg: curPal.eventBg.slice()
+        };
+        paletteIdx = target;
+        toPal = PALETTES[paletteIdx];
+        morphT = 0.0;
+
+        if (logEvent) {
+          sparkFlash = 1.0;
+          emitBurstSparks(posX, posY, 30);
+          pushTermLine('', '', '', true, `[EVENT] PALETTE_CHANGED -> from ${oldName}, to ${toPal.name}`);
+          pushTermLine(
+            'palette.blend',
+            `(index = ${paletteIdx}, accent = ${toPal.accentHex}, duration = 500ms)`,
+            '-> SYNC',
+            false
+          );
+        }
+      }
+
+      function findPaletteByTheme(theme) {
+        for (let i = 0; i < PALETTES.length; i++) {
+          if (PALETTES[i].id === theme) return i;
+        }
+        return 0;
+      }
+
+      // ---- Precompute anatomical 3D Swallowtail / Monarch Butterfly model ----
+      function buildButterflyModel() {
+        modelPoints = [];
+        const detailBoost = 0.78 + (density / 100) * 0.44; // slider adjusts density smoothly
+
+        function addWingSide(side) {
+          const push = (lx, ly, lz, ch, tier) => {
+            modelPoints.push({ x: lx * side, y: ly, z: lz, side, wing: true, ch, tier });
+          };
+
+          // --- Forewing outer contour (elongated, pointed swallowtail/monarch apex) ---
+          const fwSamples = Math.round(28 * detailBoost);
+          const foreOuter = (t) => {
+            // t: 0 (wing root top) -> 0.48 (pointed apex) -> 1 (lower trailing edge)
+            if (t < 0.5) {
+              const u = t / 0.5;
+              const x = 0.05 + u * 0.94;
+              const y = -0.08 - Math.sin(u * Math.PI * 0.65) * 0.66 - u * 0.06;
+              return [x, y];
+            }
+            const u = (t - 0.5) / 0.5;
+            const scallop = Math.sin(u * Math.PI * 5.0) * 0.022;
+            const x = 0.99 - u * 0.88 + scallop;
+            const y = -0.64 + Math.pow(u, 0.82) * 0.74;
+            return [x, y];
+          };
+
+          for (let i = 0; i <= fwSamples; i++) {
+            const t = i / fwSamples;
+            const [ox, oy] = foreOuter(t);
+            const ch = t < 0.48 ? (side < 0 ? '/' : '\\') : (t < 0.75 ? '#' : '%');
+            push(ox, oy, Math.abs(ox) * 0.06, ch, T_EDGE);
+
+            // Inner dark-neon margin line
+            push(ox * 0.91, oy * 0.91, Math.abs(ox) * 0.04, '=', T_EDGE);
+
+            // Garland of bright marginal eyespots / pearls along outer edge
+            if (t > 0.36 && t < 0.92 && i % 3 === 0) {
+              const gx = ox * 0.86;
+              const gy = oy * 0.86;
+              const spotCh = (i % 6 === 0) ? 'o' : (i % 9 === 0 ? '@' : '•');
+              push(gx, gy, 0.05, spotCh, T_SPOT);
+            }
+          }
+
+          // Forewing glowing radiating veins + sparse dark interior stained-glass cells
+          const veinTargets = [
+            [0.94, -0.58], [0.91, -0.42], [0.85, -0.26], [0.76, -0.10], [0.60, 0.02]
+          ];
+          const veinSteps = Math.round(9 * detailBoost);
+          for (let v = 0; v < veinTargets.length; v++) {
+            const [tx, ty] = veinTargets[v];
+            for (let s = 1; s <= veinSteps; s++) {
+              const u = s / veinSteps;
+              const x = 0.05 + (tx - 0.05) * u;
+              const y = -0.04 + (ty + 0.04) * u - Math.sin(u * Math.PI) * 0.06;
+              const ch = u < 0.25 ? '*' : (u < 0.65 ? '+' : (side < 0 ? '\\' : '/'));
+              push(x, y, u * 0.04, ch, u < 0.3 ? T_CORE : T_VEIN);
+            }
+
+            // Sparse dark semi-empty cells between veins (stained glass contrast!)
+            if (v < veinTargets.length - 1) {
+              const [nx, ny] = veinTargets[v + 1];
+              for (let s = 2; s < veinSteps; s += 2) {
+                const u = s / veinSteps;
+                const mx = 0.05 + ((tx + nx) * 0.5 - 0.05) * u;
+                const my = -0.04 + ((ty + ny) * 0.5 + 0.04) * u - Math.sin(u * Math.PI) * 0.05;
+                push(mx, my, u * 0.02, s % 4 === 0 ? ':' : '.', T_DARK);
+              }
+            }
+          }
+
+          // --- Hindwing contour (scalloped wavy edge + graceful swallowtail tail!) ---
+          const hwSamples = Math.round(24 * detailBoost);
+          const hindOuter = (t) => {
+            // t: 0 (root) -> 0.58 (swallowtail tip) -> 1 (lower inner edge)
+            if (t < 0.52) {
+              const u = t / 0.52;
+              const wave = Math.sin(u * Math.PI * 4.0) * 0.032;
+              const x = 0.06 + Math.sin(u * Math.PI * 0.85) * 0.62 + wave;
+              const y = 0.06 + u * 0.56;
+              return [x, y];
+            }
+            if (t < 0.66) {
+              // Slender swallowtail tail dipping down-outward
+              const u = (t - 0.52) / 0.14;
+              const x = 0.44 + Math.sin(u * Math.PI) * 0.07;
+              const y = 0.62 + Math.sin(u * Math.PI) * 0.28;
+              return [x, y];
+            }
+            const u = (t - 0.66) / 0.34;
+            const x = 0.38 * (1 - u) + 0.04;
+            const y = 0.62 * (1 - u * 0.62) + 0.06;
+            return [x, y];
+          };
+
+          for (let i = 0; i <= hwSamples; i++) {
+            const t = i / hwSamples;
+            const [ox, oy] = hindOuter(t);
+            const ch = (t > 0.50 && t < 0.68) ? '*' : (i % 2 === 0 ? '#' : '=');
+            push(ox, oy, 0.02, ch, (t > 0.54 && t < 0.64) ? T_CORE : T_EDGE);
+
+            if (t > 0.16 && t < 0.86 && i % 3 === 0 && !(t > 0.51 && t < 0.66)) {
+              push(ox * 0.82, oy * 0.82, 0.04, i % 6 === 0 ? 'o' : '*', T_SPOT);
+            }
+          }
+
+          // Hindwing veins & sparse dark cells
+          const hVeins = [
+            [0.62, 0.20], [0.58, 0.40], [0.42, 0.58], [0.22, 0.56]
+          ];
+          const hvSteps = Math.round(7 * detailBoost);
+          for (let v = 0; v < hVeins.length; v++) {
+            const [tx, ty] = hVeins[v];
+            for (let s = 1; s <= hvSteps; s++) {
+              const u = s / hvSteps;
+              const x = 0.05 + (tx - 0.05) * u;
+              const y = 0.08 + (ty - 0.08) * u;
+              push(x, y, 0.02, u < 0.3 ? '*' : '+', u < 0.32 ? T_CORE : T_VEIN);
+            }
+            if (v < hVeins.length - 1) {
+              const [nx, ny] = hVeins[v + 1];
+              for (let s = 2; s < hvSteps; s += 2) {
+                const u = s / hvSteps;
+                push(0.05 + ((tx + nx) * 0.5 - 0.05) * u, 0.08 + ((ty + ny) * 0.5 - 0.08) * u, 0.01, '.', T_DARK);
+              }
+            }
+          }
+
+          // Bright wing-root highlight
+          push(0.08, -0.05, 0.05, '@', T_CORE);
+          push(0.10,  0.04, 0.05, '#', T_CORE);
+
+          // Delicate curved antenna
+          for (let a = 1; a <= 7; a++) {
+            const u = a / 7;
+            const ax = (0.03 + u * 0.22) * side;
+            const ay = -0.18 - u * 0.36;
+            const az = u * 0.14;
+            modelPoints.push({
+              x: ax, y: ay, z: az, side, wing: false,
+              ch: a === 7 ? '•' : (a > 4 ? (side < 0 ? '\\' : '/') : '|'),
+              tier: a === 7 ? T_SPOT : T_CORE
+            });
+          }
+        }
+
+        addWingSide(1);
+        addWingSide(-1);
+
+        // Slender incandescent body (head, thorax, segmented abdomen)
+        const bodySegs = [
+          { y: -0.16, ch: '@', tier: T_CORE },
+          { y: -0.08, ch: '#', tier: T_CORE },
+          { y:  0.00, ch: '#', tier: T_CORE },
+          { y:  0.08, ch: '%', tier: T_CORE },
+          { y:  0.16, ch: '+', tier: T_VEIN },
+          { y:  0.24, ch: '|', tier: T_VEIN },
+          { y:  0.32, ch: ':', tier: T_EDGE },
+          { y:  0.39, ch: '.', tier: T_EDGE }
+        ];
+        for (let i = 0; i < bodySegs.length; i++) {
+          const bs = bodySegs[i];
+          modelPoints.push({ x: 0, y: bs.y, z: 0.04, side: 0, wing: false, ch: bs.ch, tier: bs.tier });
+        }
+      }
+
+      // ---- Corner branches & 5 blooming ASCII flowers ----
+      function buildBranchesAndFlowers() {
+        const bottomPad = Math.max(58, height * 0.072);
+        branches = [
+          {
+            side: -1,
+            phase: 0.3,
+            segs: [
+              [0, height - bottomPad * 0.2, Math.min(width * 0.13, 190), height - bottomPad * 1.45],
+              [Math.min(width * 0.13, 190), height - bottomPad * 1.45, Math.min(width * 0.22, 310), height - bottomPad * 2.15],
+              [Math.min(width * 0.09, 130), height - bottomPad * 1.0, Math.min(width * 0.16, 228), height - bottomPad * 2.35],
+              [Math.min(width * 0.06, 86), height - bottomPad * 0.72, Math.min(width * 0.10, 136), height - bottomPad * 1.95]
+            ]
+          },
+          {
+            side: 1,
+            phase: 1.8,
+            segs: [
+              [width, height - bottomPad * 0.2, width - Math.min(width * 0.13, 195), height - bottomPad * 1.50],
+              [width - Math.min(width * 0.13, 195), height - bottomPad * 1.50, width - Math.min(width * 0.23, 320), height - bottomPad * 2.28],
+              [width - Math.min(width * 0.08, 120), height - bottomPad * 0.95, width - Math.min(width * 0.145, 208), height - bottomPad * 2.55]
+            ]
+          }
+        ];
+
+        flowers = [
+          { name: 'FLOWER_1', branchIdx: 0, baseX: branches[0].segs[3][2], baseY: branches[0].segs[3][3], size: 1.0, glow: 0, phase: 0.2 },
+          { name: 'FLOWER_2', branchIdx: 0, baseX: branches[0].segs[2][2], baseY: branches[0].segs[2][3], size: 1.15, glow: 0, phase: 1.1 },
+          { name: 'FLOWER_3', branchIdx: 0, baseX: branches[0].segs[1][2], baseY: branches[0].segs[1][3], size: 1.08, glow: 0, phase: 2.0 },
+          { name: 'FLOWER_4', branchIdx: 1, baseX: branches[1].segs[2][2], baseY: branches[1].segs[2][3], size: 1.12, glow: 0, phase: 2.9 },
+          { name: 'FLOWER_5', branchIdx: 1, baseX: branches[1].segs[1][2], baseY: branches[1].segs[1][3], size: 1.18, glow: 0, phase: 3.8 }
+        ];
+      }
+
+      function computeLayout() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const prevW = width;
+        const prevH = height;
+        width = Math.max(1, window.innerWidth);
+        height = Math.max(1, window.innerHeight);
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Compact wingspan (~14–18% of screen width, gently scaled by density slider)
+        const dScale = 0.84 + (density / 100) * 0.32;
+        wingSpan = Math.max(165, Math.min(width * 0.165, height * 0.29)) * dScale;
+
+        termFontSize = Math.max(10.5, Math.min(12.5, width / 155));
+        termLineH = Math.round(termFontSize * 1.62);
+        maxTermLines = Math.max(18, Math.ceil(height / termLineH) + 1);
+
+        if (prevW <= 1 || prevH <= 1) {
+          posX = width * 0.5;
+          posY = height * 0.42;
+          seedInitialTerminal();
+        } else {
+          posX = (posX / prevW) * width;
+          posY = (posY / prevH) * height;
+        }
+
+        buildButterflyModel();
+        buildBranchesAndFlowers();
+        updateCurPalette();
+      }
+
+      function seedInitialTerminal() {
+        termLines = [];
+        for (let i = 0; i < Math.min(24, maxTermLines); i++) {
+          if (i % 3 === 0) {
+            pushTermLine('cursor.vector', `(delta = [0.0, 0.0], target = [0.50, 0.42])`, '-> SYNC', false);
+          } else if (i % 3 === 1) {
+            pushTermLine('flight.integrate', `(pos = [0.50, 0.42], yaw = 0.0°, pitch = 18.0°)`, '-> FOLLOW', false);
+          } else {
+            pushTermLine('wings.flap', `(phase = ${(i * 0.17 % 1).toFixed(2)}, amp = 0.82, roll = 0.0°)`, '-> SYNC', false);
+          }
+        }
+      }
+
+      function applySettings(theme, newDensity) {
+        if (typeof theme === 'string') {
+          const idx = findPaletteByTheme(theme);
+          if (idx !== paletteIdx) {
+            switchPalette(idx, false);
+          }
+        }
+        if (newDensity !== undefined && newDensity !== null && !Number.isNaN(Number(newDensity))) {
+          const next = Math.max(0, Math.min(100, Math.round(Number(newDensity))));
+          if (next !== density) {
+            density = next;
+            computeLayout();
+          }
+        }
+      }
+
+      function emitPollen(x, y, vx, vy) {
+        if (particles.length >= 100) return;
+        particles.push({
+          x: x + (Math.random() - 0.5) * wingSpan * 0.72,
+          y: y + (Math.random() - 0.5) * wingSpan * 0.44,
+          vx: -vx * 0.10 + (Math.random() - 0.5) * 32,
+          vy: -vy * 0.07 + 8 + Math.random() * 26,
+          age: 0,
+          life: 1.4 + Math.random() * 1.4,
+          ch: POLLEN_CHARS[Math.floor(Math.random() * POLLEN_CHARS.length)],
+          tier: Math.random() > 0.65 ? 2 : (Math.random() > 0.35 ? 1 : 0),
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      function emitBurstSparks(x, y, count) {
+        for (let i = 0; i < count; i++) {
+          if (particles.length >= 135) break;
+          const a = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
+          const sp = 60 + Math.random() * 145;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            age: 0,
+            life: 0.6 + Math.random() * 0.75,
+            ch: i % 2 === 0 ? '*' : '+',
+            tier: 2,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      function handleIncomingMessage(raw) {
+        let msg = raw;
+        if (typeof msg === 'string') {
+          try {
+            msg = JSON.parse(msg);
+          } catch {
+            return;
+          }
+        }
+        if (!msg || typeof msg !== 'object') return;
+
+        if (msg.type === 'mouse') {
+          let moved = false;
+          if (typeof msg.x === 'number' && !Number.isNaN(msg.x)) {
+            const nx = Math.max(0, Math.min(1, msg.x));
+            if (Math.abs(nx - targetMouseX) > 0.002) moved = true;
+            targetMouseX = nx;
+          }
+          if (typeof msg.y === 'number' && !Number.isNaN(msg.y)) {
+            const ny = Math.max(0, Math.min(1, msg.y));
+            if (Math.abs(ny - targetMouseY) > 0.002) moved = true;
+            targetMouseY = ny;
+          }
+          if (moved) {
+            lastMoveMs = performance.now();
+            if (mode !== 'FOLLOW') {
+              mode = 'FOLLOW';
+              pushTermLine('flight.takeoff', `(target = [${targetMouseX.toFixed(2)}, ${targetMouseY.toFixed(2)}])`, '-> FOLLOW', false);
+            }
+          }
+          if (msg.clicked === true) {
+            switchPalette(paletteIdx + 1, true);
+          }
+        } else if (msg.type === 'settings') {
+          applySettings(msg.theme, msg.density);
+        }
+      }
+
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.addEventListener('message', (event) => {
+          handleIncomingMessage(event.data);
+        });
+      }
+
+      window.addEventListener('mousemove', (e) => {
+        if (width > 0 && height > 0) {
+          targetMouseX = Math.max(0, Math.min(1, e.clientX / width));
+          targetMouseY = Math.max(0, Math.min(1, e.clientY / height));
+          lastMoveMs = performance.now();
+          if (mode !== 'FOLLOW') mode = 'FOLLOW';
+        }
+      }, { passive: true });
+
+      window.addEventListener('mousedown', (e) => {
+        if (e.button === 0 && width > 0 && height > 0) {
+          targetMouseX = Math.max(0, Math.min(1, e.clientX / width));
+          targetMouseY = Math.max(0, Math.min(1, e.clientY / height));
+          lastMoveMs = performance.now();
+          switchPalette(paletteIdx + 1, true);
+        }
+      }, { passive: true });
+
+      window.addEventListener('resize', computeLayout, { passive: true });
+
+      // ---- Full-height syntax-highlighted live console ----
+      function renderTerminal() {
+        const colW = Math.min(width * 0.46, 860);
+        const colLeft = Math.round((width - colW) * 0.5);
+        const colRight = colLeft + colW;
+
+        ctx.font = `500 ${termFontSize}px Consolas, "Cascadia Mono", "Courier New", monospace`;
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+
+        const startY = Math.round(height - termLines.length * termLineH + termLineH * 0.45);
+        const baseOpacity = 0.42;
+
+        for (let i = 0; i < termLines.length; i++) {
+          const line = termLines[i];
+          const y = startY + i * termLineH;
+          if (y < -termLineH || y > height + termLineH) continue;
+
+          // Subtle vertical fade near very top edge
+          const topFade = Math.min(1.0, Math.max(0.28, y / (height * 0.14)));
+          const alpha = baseOpacity * topFade;
+
+          if (line.isEvent) {
+            const evAlpha = Math.min(0.85, 0.36 + Math.max(0, 1 - line.age / 4.0) * 0.35);
+            ctx.fillStyle = rgbCss(curPal.eventBg, evAlpha * 0.30);
+            ctx.fillRect(colLeft - 10, y - termLineH * 0.48, colW + 20, termLineH * 0.96);
+
+            ctx.fillStyle = rgbCss(curPal.wingCore, Math.min(0.92, evAlpha + 0.16));
+            ctx.textAlign = 'left';
+            ctx.fillText(line.eventText, colLeft + 4, y);
+            continue;
+          }
+
+          let x = colLeft;
+          // 1. Timecode (warm coral/amber)
+          ctx.fillStyle = rgbCss(curPal.termTime, alpha * 0.95);
+          ctx.fillText(line.time, x, y);
+          x += ctx.measureText(line.time + '  ').width;
+
+          // 2. Function name (bright palette color)
+          ctx.fillStyle = rgbCss(curPal.termFn, alpha * 1.15);
+          ctx.fillText(line.fn, x, y);
+          x += ctx.measureText(line.fn).width;
+
+          // 3. Dynamic parameters (cool light grey, clipped before status)
+          const statusW = ctx.measureText(line.status).width + 12;
+          const maxParamW = Math.max(60, colRight - x - statusW);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(x, y - termLineH * 0.5, maxParamW, termLineH);
+          ctx.clip();
+          ctx.fillStyle = rgbCss(curPal.termParam, alpha * 0.92);
+          ctx.fillText(line.params, x, y);
+          ctx.restore();
+
+          // 4. Status tag right-aligned (mint / bright accent)
+          ctx.textAlign = 'right';
+          ctx.fillStyle = rgbCss(curPal.termStatus, alpha * 1.12);
+          ctx.fillText(line.status, colRight, y);
+          ctx.textAlign = 'left';
+        }
+      }
+
+      // ---- Swaying corner ASCII branches & 5 glowing flowers ----
+      function getFlowerWorldPos(fl, t) {
+        const sway = Math.sin(t * 1.15 + branches[fl.branchIdx].phase) * 7.5;
+        return {
+          x: fl.baseX + sway * (fl.size * 0.9),
+          y: fl.baseY + Math.cos(t * 0.9 + fl.phase) * 3.0
+        };
+      }
+
+      function renderBranchesAndFlowers(t) {
+        const bFont = Math.max(10, Math.round(termFontSize * 1.05));
+        ctx.font = `600 ${bFont}px Consolas, "Cascadia Mono", monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // Thin teal-green branched twigs
+        ctx.fillStyle = rgbCss(curPal.branch, 0.56);
+        for (let b = 0; b < branches.length; b++) {
+          const br = branches[b];
+          const sway = Math.sin(t * 1.15 + br.phase) * 7.5;
+          for (let s = 0; s < br.segs.length; s++) {
+            const [x0, y0, x1, y1] = br.segs[s];
+            const dist = Math.hypot(x1 - x0, y1 - y0);
+            const steps = Math.max(6, Math.round(dist / 13));
+            const sx0 = s === 0 ? x0 : x0 + sway * 0.45;
+            const sx1 = x1 + sway * 0.9;
+            for (let k = 0; k <= steps; k++) {
+              const u = k / steps;
+              const px = sx0 + (sx1 - sx0) * u;
+              const py = y0 + (y1 - y0) * u - Math.sin(u * Math.PI) * 10;
+              const ch = (k % 5 === 0) ? '~' : (br.side < 0 ? '/' : '\\');
+              ctx.fillText(ch, px, py);
+            }
+          }
+        }
+
+        // 5 bright glowing ASCII flower clusters
+        for (let i = 0; i < flowers.length; i++) {
+          const fl = flowers[i];
+          const wp = getFlowerWorldPos(fl, t);
+          const d = Math.hypot(posX - wp.x, posY - wp.y);
+          const prox = Math.max(0, 1.0 - d / (wingSpan * 1.25));
+          fl.glow += (prox - fl.glow) * 0.14;
+
+          const shimmer = 0.84 + 0.16 * Math.sin(t * 2.2 + fl.phase);
+          const glowR = 34 * fl.size * (1.0 + fl.glow * 0.45);
+
+          // Soft blossom halo
+          ctx.globalCompositeOperation = 'lighter';
+          const g = ctx.createRadialGradient(wp.x, wp.y, 0, wp.x, wp.y, glowR);
+          g.addColorStop(0, rgbCss(curPal.flowerGlow, (0.28 + fl.glow * 0.25) * shimmer));
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(wp.x, wp.y, glowR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalCompositeOperation = 'source-over';
+
+          // Petals (* @ o + •)
+          const r = 13 * fl.size;
+          ctx.font = `700 ${Math.round(12 * fl.size)}px Consolas, "Cascadia Mono", monospace`;
+          ctx.fillStyle = rgbCss(curPal.wingSpot, Math.min(1.0, 0.72 + fl.glow * 0.28));
+          const petalGlyphs = ['*', 'o', '+', '*', '•'];
+          for (let p = 0; p < 5; p++) {
+            const ang = (p / 5) * Math.PI * 2 + Math.sin(t * 0.7 + fl.phase) * 0.12;
+            ctx.fillText(petalGlyphs[p], wp.x + Math.cos(ang) * r, wp.y + Math.sin(ang) * r);
+          }
+          ctx.fillStyle = rgbCss(curPal.flowerCore, 0.96);
+          ctx.fillText('@', wp.x, wp.y);
+        }
+      }
+
+      // ---- 3D Projected Butterfly Rendering ----
+      function renderButterfly3D(flapAngle, halfScale) {
+        for (let t = 0; t < 5; t++) projLen[t] = 0;
+
+        const cFlap = Math.cos(flapAngle);
+        const sFlap = Math.sin(flapAngle);
+        const cYaw = Math.cos(yaw), sYaw = Math.sin(yaw);
+        const cPitch = Math.cos(pitch), sPitch = Math.sin(pitch);
+        const cRoll = Math.cos(roll), sRoll = Math.sin(roll);
+        const fov = 3.2;
+
+        for (let i = 0; i < modelPoints.length; i++) {
+          const mp = modelPoints[i];
+          let x = mp.x;
+          let y = mp.y;
+          let z = mp.z;
+
+          // 1. Wing flap around central hinge (local Y axis)
+          if (mp.wing) {
+            const ax = Math.abs(x);
+            x = mp.side * ax * cFlap;
+            z = z + ax * sFlap;
+          }
+
+          // 2. Roll (Z axis)
+          let x1 = x * cRoll - y * sRoll;
+          let y1 = x * sRoll + y * cRoll;
+          let z1 = z;
+
+          // 3. Pitch (X axis)
+          let x2 = x1;
+          let y2 = y1 * cPitch - z1 * sPitch;
+          let z2 = y1 * sPitch + z1 * cPitch;
+
+          // 4. Yaw (Y axis)
+          let x3 = x2 * cYaw + z2 * sYaw;
+          let y3 = y2;
+          let z3 = -x2 * sYaw + z2 * cYaw;
+
+          // 5. Perspective projection
+          const persp = fov / Math.max(0.8, fov + z3 * 0.9);
+          const sx = posX + x3 * halfScale * persp;
+          const sy = posY + y3 * halfScale * persp;
+
+          const tier = mp.tier;
+          const idx = projLen[tier];
+          projChars[tier][idx] = mp.ch;
+          projX[tier][idx] = sx;
+          projY[tier][idx] = sy;
+          projLen[tier] = idx + 1;
+        }
+
+        // Subtle crisp ambient glow behind butterfly (no heavy blur wash)
+        ctx.globalCompositeOperation = 'lighter';
+        const haloR = halfScale * 1.15;
+        const hg = ctx.createRadialGradient(posX, posY, 0, posX, posY, haloR);
+        hg.addColorStop(0, rgbCss(curPal.wingEdge, 0.22 + sparkFlash * 0.22));
+        hg.addColorStop(0.55, rgbCss(curPal.wingEdge, 0.06 + sparkFlash * 0.08));
+        hg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.arc(posX, posY, haloR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+
+        const bFont = Math.max(9, Math.round(halfScale * 0.088 * (0.9 + (density / 100) * 0.14)));
+        ctx.font = `700 ${bFont}px Consolas, "Cascadia Mono", monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const tierColors = [
+          rgbCss(curPal.wingDark, 0.72),
+          rgbCss(curPal.wingEdge, 0.94),
+          rgbCss(curPal.wingVein, 0.96),
+          rgbCss(curPal.wingSpot, 1.0),
+          rgbCss(curPal.wingCore, 1.0)
+        ];
+
+        for (let tier = 0; tier < 5; tier++) {
+          const count = projLen[tier];
+          if (count === 0) continue;
+
+          if (tier === T_SPOT || tier === T_CORE) {
+            ctx.shadowColor = rgbCss(curPal.wingEdge, 0.85);
+            ctx.shadowBlur = tier === T_CORE ? 7 : 5;
+          } else {
+            ctx.shadowBlur = 0;
+          }
+
+          ctx.fillStyle = tierColors[tier];
+          const chars = projChars[tier];
+          const xs = projX[tier];
+          const ys = projY[tier];
+          for (let i = 0; i < count; i++) {
+            ctx.fillText(chars[i], xs[i], ys[i]);
+          }
+        }
+        ctx.shadowBlur = 0;
+      }
+
+      function render(nowMs) {
+        if (paused) {
+          rafId = null;
+          return;
+        }
+
+        // Fixed ~33 FPS target
+        const targetFps = Math.min(33, maxFps);
+        const minInterval = 1000 / targetFps;
+        if (lastRenderMs && (nowMs - lastRenderMs) < (minInterval - 1.5)) {
+          rafId = requestAnimationFrame(render);
+          return;
+        }
+
+        const dt = lastFrameMs ? Math.min(0.055, Math.max(0.001, (nowMs - lastFrameMs) / 1000)) : 0.03;
+        lastFrameMs = nowMs;
+        lastRenderMs = nowMs;
+        const t = nowMs * 0.001;
+
+        // Smooth 0.5s palette morph
+        if (morphT < 1.0) {
+          morphT = Math.min(1.0, morphT + dt / 0.5);
+        }
+        updateCurPalette();
+        sparkFlash = Math.max(0, sparkFlash - dt * 2.5);
+
+        // Idle detection -> select nearest flower after 3.5s
+        const idleSec = (nowMs - lastMoveMs) * 0.001;
+        let goalX;
+        let goalY;
+
+        if (idleSec > 3.5) {
+          if (mode === 'FOLLOW') {
+            let bestIdx = 0;
+            let bestDist = Infinity;
+            for (let i = 0; i < flowers.length; i++) {
+              const fp = getFlowerWorldPos(flowers[i], t);
+              const d = Math.hypot(posX - fp.x, posY - fp.y);
+              if (d < bestDist) {
+                bestDist = d;
+                bestIdx = i;
+              }
+            }
+            targetFlowerIdx = bestIdx;
+            mode = 'APPROACH';
+            pushTermLine('landing.acquire', `(target = ${flowers[bestIdx].name}, dist = ${bestDist.toFixed(1)}px)`, '-> LAND', false);
+          }
+
+          const flPos = getFlowerWorldPos(flowers[targetFlowerIdx], t);
+          goalX = flPos.x;
+          goalY = flPos.y - wingSpan * 0.08;
+        } else {
+          // Organic figure-8 weaving flight around cursor
+          goalX = targetMouseX * width + Math.sin(t * 1.9) * 32 + Math.cos(t * 0.85) * 18;
+          goalY = targetMouseY * height + Math.cos(t * 2.4) * 24 + Math.sin(t * 1.25) * 12;
+        }
+
+        const dx = goalX - posX;
+        const dy = goalY - posY;
+        const dist = Math.hypot(dx, dy);
+
+        if (mode === 'APPROACH' && dist < 18) {
+          mode = 'PERCH';
+          pushTermLine('legs.contact', `(flower = ${flowers[targetFlowerIdx].name}, grip = 1.00)`, '-> PERCH', false);
+        }
+
+        const maxSpeed = mode === 'APPROACH' ? 210 : 320;
+        const tvx = dist > 3 ? (dx / dist) * Math.min(maxSpeed, dist * 2.1) : 0;
+        const tvy = dist > 3 ? (dy / dist) * Math.min(maxSpeed, dist * 2.1) : 0;
+
+        const steer = 1 - Math.exp(-dt * 4.4);
+        velX += (tvx - velX) * steer;
+        velY += (tvy - velY) * steer;
+        posX += velX * dt;
+        posY += velY * dt;
+
+        const speed = Math.hypot(velX, velY);
+
+        // 3D Euler orientation + wing flap angle
+        let flapAngle;
+        if (mode === 'PERCH') {
+          breathePhase += dt * 1.35;
+          flapAngle = 0.25 + (0.5 + 0.5 * Math.sin(breathePhase)) * 0.88; // slow calm breathing
+          const sideSign = branches[flowers[targetFlowerIdx].branchIdx].side;
+          yaw += (sideSign * -0.78 - yaw) * (1 - Math.exp(-dt * 3.5)); // turn nearly into profile
+          pitch += (0.28 - pitch) * (1 - Math.exp(-dt * 3.5));
+          roll += (sideSign * 0.22 - roll) * (1 - Math.exp(-dt * 3.5));
+        } else {
+          flapPhase += dt * (8.8 + Math.min(8.0, speed * 0.028));
+          flapAngle = Math.sin(flapPhase) * 1.05;
+          const tYaw = Math.max(-0.55, Math.min(0.55, velX * 0.0018));
+          const tPitch = Math.max(-0.32, Math.min(0.52, 0.30 - velY * 0.0012));
+          const tRoll = Math.max(-0.46, Math.min(0.46, velX * 0.0015));
+          yaw += (tYaw - yaw) * (1 - Math.exp(-dt * 5.0));
+          pitch += (tPitch - pitch) * (1 - Math.exp(-dt * 5.0));
+          roll += (tRoll - roll) * (1 - Math.exp(-dt * 5.5));
+        }
+
+        // Lush 60–100 particle pollen trail during flight
+        if (mode !== 'PERCH') {
+          pollenAccum += dt * (22 + Math.min(26, speed * 0.07));
+          while (pollenAccum >= 1) {
+            pollenAccum -= 1;
+            emitPollen(posX, posY, velX, velY);
+          }
+        }
+
+        // Live console telemetry updates (~every 0.42s)
+        for (let i = 0; i < termLines.length; i++) termLines[i].age += dt;
+        logTimer += dt;
+        if (logTimer >= 0.42) {
+          logTimer = 0;
+          const yawD = (yaw * 57.2958).toFixed(1);
+          const pitD = (pitch * 57.2958).toFixed(1);
+          const rolD = (roll * 57.2958).toFixed(1);
+          if (mode === 'PERCH') {
+            const bVal = (0.5 + 0.5 * Math.sin(breathePhase)).toFixed(2);
+            pushTermLine('wings.breathe', `(flower = ${flowers[targetFlowerIdx].name}, open = ${bVal}, yaw = ${yawD}°)`, '-> PERCH', false);
+          } else if (mode === 'APPROACH') {
+            pushTermLine('landing.solve', `(delta = [${dx.toFixed(1)}, ${dy.toFixed(1)}], dist = ${dist.toFixed(1)})`, '-> CLOSING', false);
+          } else {
+            const pick = Math.floor(t * 2.4) % 3;
+            if (pick === 0) {
+              pushTermLine('cursor.vector', `(delta = [${dx.toFixed(1)}, ${dy.toFixed(1)}], pollen = ${particles.length})`, '-> SYNC', false);
+            } else if (pick === 1) {
+              pushTermLine('flight.integrate', `(yaw = ${yawD}°, pitch = ${pitD}°, roll = ${rolD}°)`, '-> FOLLOW', false);
+            } else {
+              const deg = (flapAngle * 57.2958).toFixed(1);
+              pushTermLine('wings.flap', `(angle = ${deg}°, speed = ${speed.toFixed(0)}px/s)`, '-> SYNC', false);
+            }
+          }
+        }
+
+        // ---- Render Frame ----
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#040408';
+        ctx.fillRect(0, 0, width, height);
+
+        // 1. Full-height centered syntax-highlighted terminal
+        renderTerminal();
+
+        // 2. Corner branches & 5 glowing ASCII flowers
+        renderBranchesAndFlowers(t);
+
+        // 3. Lush shimmering pollen cloud (batched by 3 tiers)
+        const pBuckets = [[], [], []];
+        const pX = [[], [], []];
+        const pY = [[], [], []];
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.age += dt;
+          if (p.age >= p.life) {
+            particles.splice(i, 1);
+            continue;
+          }
+          p.x += (p.vx + Math.sin(t * 2.2 + p.phase) * 14) * dt;
+          p.y += p.vy * dt;
+          p.vx *= 0.96;
+          p.vy *= 0.975;
+
+          const rem = 1 - p.age / p.life;
+          const b = rem < 0.35 ? 0 : p.tier;
+          pBuckets[b].push(p.ch);
+          pX[b].push(p.x);
+          pY[b].push(p.y);
+        }
+
+        ctx.font = `700 ${Math.max(9, Math.round(termFontSize * 0.95))}px Consolas, "Cascadia Mono", monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const pColors = [
+          rgbCss(curPal.wingEdge, 0.35),
+          rgbCss(curPal.wingVein, 0.65),
+          rgbCss(curPal.wingCore, 0.92)
+        ];
+        for (let b = 0; b < 3; b++) {
+          if (pBuckets[b].length === 0) continue;
+          ctx.fillStyle = pColors[b];
+          for (let i = 0; i < pBuckets[b].length; i++) {
+            ctx.fillText(pBuckets[b][i], pX[b][i], pY[b][i]);
+          }
+        }
+
+        // 4. Compact 3D ASCII Butterfly
+        renderButterfly3D(flapAngle, wingSpan * 0.56);
+
+        rafId = requestAnimationFrame(render);
+      }
+
+      window.setPaused = (p) => {
+        paused = Boolean(p);
+        if (paused) {
+          if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+          lastFrameMs = 0;
+          lastRenderMs = 0;
+        } else if (rafId === null) {
+          rafId = requestAnimationFrame(render);
+        }
+      };
+
+      window.setMaxFps = (fps) => {
+        maxFps = Number(fps) <= 30 ? 30 : 60;
+      };
+
+      window.setInteractiveSettings = (theme, newDensity) => {
+        applySettings(theme, newDensity);
+      };
+
+      computeLayout();
+      if (IS_PREVIEW) {
+        posX = width * 0.44;
+        posY = height * 0.38;
+        targetMouseX = 0.62;
+        targetMouseY = 0.36;
+        velX = 68;
+        velY = -14;
+        yaw = -0.26;
+        pitch = 0.28;
+        roll = -0.22;
+        flapPhase = 0.22;
+        mode = 'FOLLOW';
+        lastMoveMs = performance.now() + 60000;
+        termLines = [];
+        const previewLogs = [
+          ['cursor.vector', '(delta = [248.4, -41.2], target = [0.62, 0.36])', '-> SYNC', false, ''],
+          ['flight.integrate', '(yaw = -14.9°, pitch = 16.0°, roll = -12.6°)', '-> FOLLOW', false, ''],
+          ['wings.flap', '(angle = 13.1°, speed = 69px/s)', '-> SYNC', false, ''],
+          ['cursor.vector', '(delta = [212.0, -34.8], pollen = 52)', '-> SYNC', false, ''],
+          ['flight.integrate', '(pos = [0.42, 0.40], vel = 0.142)', '-> FOLLOW', false, ''],
+          ['wings.flap', '(angle = 38.4°, speed = 74px/s)', '-> SYNC', false, ''],
+          ['cursor.vector', '(delta = [194.2, -26.5], pollen = 58)', '-> SYNC', false, ''],
+          ['flight.integrate', '(yaw = -12.4°, pitch = 14.8°, roll = -10.2°)', '-> FOLLOW', false, ''],
+          ['wings.flap', '(angle = 44.2°, speed = 81px/s)', '-> SYNC', false, ''],
+          ['landing.solve', '(nearest = FLOWER_3, dist = 342.8px)', '-> STANDBY', false, ''],
+          ['', '', '', true, '[EVENT] PALETTE_CHANGED -> from VIOLET, to AMBER'],
+          ['palette.blend', '(index = 1, accent = #F59E0B, duration = 500ms)', '-> SYNC', false, ''],
+          ['wings.flap', '(angle = 26.8°, speed = 76px/s)', '-> SYNC', false, ''],
+          ['cursor.vector', '(delta = [180.6, -22.1], pollen = 64)', '-> SYNC', false, ''],
+          ['flight.integrate', '(yaw = -15.1°, pitch = 16.2°, roll = -12.8°)', '-> FOLLOW', false, ''],
+          ['wings.flap', '(angle = 14.5°, speed = 70px/s)', '-> SYNC', false, ''],
+          ['cursor.vector', '(delta = [165.4, -18.6], pollen = 66)', '-> SYNC', false, ''],
+          ['flight.integrate', '(yaw = -14.8°, pitch = 15.9°, roll = -12.4°)', '-> FOLLOW', false, ''],
+          ['wings.flap', '(angle = 12.9°, speed = 68px/s)', '-> SYNC', false, ''],
+          ['cursor.vector', '(delta = [154.0, -14.2], pollen = 68)', '-> SYNC', false, ''],
+          ['flight.integrate', '(yaw = -14.9°, pitch = 16.0°, roll = -12.6°)', '-> FOLLOW', false, ''],
+          ['wings.flap', '(angle = 12.6°, speed = 68px/s)', '-> SYNC', false, ''],
+          ['cursor.vector', '(delta = [148.2, -12.8], pollen = 68)', '-> SYNC', false, ''],
+          ['flight.integrate', '(yaw = -14.9°, pitch = 16.0°, roll = -12.6°)', '-> FOLLOW', false, ''],
+          ['wings.flap', '(angle = 12.4°, speed = 68px/s)', '-> SYNC', false, ''],
+          ['cursor.vector', '(delta = [142.0, -10.5], pollen = 68)', '-> SYNC', false, ''],
+          ['flight.integrate', '(yaw = -14.9°, pitch = 16.0°, roll = -12.6°)', '-> FOLLOW', false, ''],
+          ['wings.flap', '(angle = 12.2°, speed = 68px/s)', '-> SYNC', false, '']
+        ];
+        for (let i = 0; i < previewLogs.length; i++) {
+          const [fn, params, st, isEv, evTxt] = previewLogs[i];
+          pushTermLine(fn, params, st, isEv, evTxt);
+        }
+        particles.length = 0;
+        for (let i = 0; i < 65; i++) {
+          const t = i / 65;
+          particles.push({
+            x: posX - t * wingSpan * 1.45 + (Math.random() - 0.5) * wingSpan * 0.65,
+            y: posY + t * wingSpan * 0.42 + (Math.random() - 0.5) * wingSpan * 0.55,
+            vx: -12 + Math.random() * 18,
+            vy: 6 + Math.random() * 16,
+            age: t * 1.1,
+            life: 2.2 + Math.random() * 0.8,
+            ch: POLLEN_CHARS[i % POLLEN_CHARS.length],
+            tier: i % 3,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+      rafId = requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>

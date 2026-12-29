@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASCII Scorpion — WellPaper</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #020503;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      // Stage-1 grayscale silhouette/volume buffer (size = cols x rows)
+      const offCanvas = document.createElement('canvas');
+      const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
+
+      // Tinted bloom helper (size = cols x rows)
+      const bloomCanvas = document.createElement('canvas');
+      const bloomCtx = bloomCanvas.getContext('2d');
+
+      // Cached IDE code background layers (full screen)
+      const codeDimCanvas = document.createElement('canvas');
+      const codeDimCtx = codeDimCanvas.getContext('2d');
+      const codeLitCanvas = document.createElement('canvas');
+      const codeLitCtx = codeLitCanvas.getContext('2d');
+
+      // Reusable radial-spotlight mask canvas for dynamically lit code
+      const spotCanvas = document.createElement('canvas');
+      const spotCtx = spotCanvas.getContext('2d');
+
+      const RAMP = ' .:-=+*#%@';
+      const RAMP_MAX = RAMP.length - 1;
+      const SHARD_CHARS = '/\\|*+^.:';
+
+      const CODE_LINES = [
+        'const vec2 normalize(vec2 v) { float l = hypot(v.x, v.y);',
+        '  return l > 1e-5 ? { x: v.x / l, y: v.y / l } : { x: 0, y: 0 }; }',
+        'function solveIK2(hip, target, len1, len2, bend) {',
+        '  const dx = target.x - hip.x, dy = target.y - hip.y;',
+        '  const d = clamp(Math.hypot(dx, dy), 0.01, len1 + len2 - 0.5);',
+        '  const a = (len1*len1 + d*d - len2*len2) / (2 * len1 * d);',
+        '  const phi = Math.atan2(dy, dx) + bend * Math.acos(clamp(a, -1, 1));',
+        '  return { x: hip.x + Math.cos(phi)*len1, y: hip.y + Math.sin(phi)*len1 };',
+        '}',
+        'struct Segment { float x, y, angle, radius, elevation; };',
+        'void updateGait(Agent& bot, float dt, float speed) {',
+        '  for (int i = 0; i < 8; ++i) {',
+        '    auto& leg = bot.legs[i];',
+        '    vec2 rest = toWorld(bot, leg.anchorLocal);',
+        '    if (dist(leg.foot, rest) > leg.stride && leg.phase >= 1.f) {',
+        '      leg.start = leg.foot; leg.goal = rest + bot.vel * 0.14f;',
+        '      leg.phase = 0.0f;',
+        '    }',
+        '    if (leg.phase < 1.f) leg.phase += dt * leg.stepRate;',
+        '  }',
+        '}',
+        'const mapLumToAscii = (v) => {',
+        '  const i = Math.min(RAMP.length - 1, (v * 9) | 0);',
+        '  return RAMP[i];',
+        '};',
+        'async function dispatchTelemetry(packet) {',
+        '  if (!packet || packet.crc !== checksum(packet.payload)) return;',
+        '  await bus.emit("wellpaper:interactive", packet);',
+        '}',
+        '// inverse kinematics & curved metasoma spine solver',
+        'for (let seg = 0; seg < TAIL_COUNT; seg++) {',
+        '  const t = seg / (TAIL_COUNT - 1);',
+        '  const arch = Math.sin(t * Math.PI) * lift * (1.0 - whip);',
+        '  const p = bezierQuad(base, ctrl, tip, t);',
+        '  renderArmorPlate(offCtx, p.x, p.y - arch * 0.3, r * (1 - t * 0.32));',
+        '}',
+        'static inline uint32_t hash2d(int x, int y, uint32_t seed) {',
+        '  uint32_t n = (x * 374761393u) ^ (y * 668265263u) ^ seed;',
+        '  return ((n ^ (n >> 13)) * 1274126177u);',
+        '}',
+        'if (event.clicked && isArmed) {',
+        '  triggerTailWhip(event.x * width, event.y * height);',
+        '  spawnSpiderwebCrack(impactPoint, 7.2);',
+        '}',
+        'const bloomPass = (src, dst, strength) => {',
+        '  dst.globalCompositeOperation = "lighter";',
+        '  dst.globalAlpha = strength; dst.drawImage(src, 0, 0, W, H);',
+        '};',
+        'matrix4 viewProj = ortho(0.0, width, height, 0.0, -1.0, 1.0);',
+        'return clamp((diffuse * 0.72 + rim * 0.38) * ao, 0.0, 1.0);'
+      ];
+
+      // 6 color buckets: dim accent -> deep neon -> electric neon -> hot tint -> pure white
+      const BUCKETS = 6;
+      const THEMES = {
+        matrix: {
+          bg: '#020503',
+          codeDim: 'rgba(18, 118, 48, 0.11)',
+          codeLit: '#42FF5E',
+          bloom: '#24FF3B',
+          spotRgba: 'rgba(30, 255, 80, 0.14)',
+          crackNeon: '#39FF14',
+          crackCore: '#F4FFF2',
+          buckets: ['#004E18', '#007C25', '#15B832', '#39FF14', '#B8FFAA', '#FFFFFF']
+        },
+        red: {
+          bg: '#060203',
+          codeDim: 'rgba(130, 22, 38, 0.12)',
+          codeLit: '#FF3858',
+          bloom: '#FF2042',
+          spotRgba: 'rgba(255, 42, 75, 0.14)',
+          crackNeon: '#FF2A4B',
+          crackCore: '#FFF0F3',
+          buckets: ['#4F0814', '#8A1026', '#C81A38', '#FF2A4B', '#FFA6B5', '#FFFFFF']
+        },
+        cyan: {
+          bg: '#020508',
+          codeDim: 'rgba(18, 108, 140, 0.12)',
+          codeLit: '#20F2FF',
+          bloom: '#00DCF2',
+          spotRgba: 'rgba(0, 230, 255, 0.14)',
+          crackNeon: '#00F0FF',
+          crackCore: '#EEFEFF',
+          buckets: ['#004458', '#00708C', '#00B0CC', '#00F0FF', '#B2FAFF', '#FFFFFF']
+        },
+        white: {
+          bg: '#050507',
+          codeDim: 'rgba(128, 128, 144, 0.10)',
+          codeLit: '#E6E6F2',
+          bloom: '#D8D8E8',
+          spotRgba: 'rgba(220, 220, 238, 0.12)',
+          crackNeon: '#CCCCCC',
+          crackCore: '#FFFFFF',
+          buckets: ['#363640', '#5C5C68', '#90909E', '#CCCCCC', '#EAEAF0', '#FFFFFF']
+        }
+      };
+
+      const bucketChars = Array.from({ length: BUCKETS }, () => []);
+      const bucketX = Array.from({ length: BUCKETS }, () => []);
+      const bucketY = Array.from({ length: BUCKETS }, () => []);
+      const bucketLen = new Int32Array(BUCKETS);
+
+      let paused = false;
+      let maxFps = 60;
+      let rafId = null;
+      let lastFrameMs = 0;
+      let lastRenderMs = 0;
+
+      let width = 1;
+      let height = 1;
+      let dpr = 1;
+
+      const IS_PREVIEW = new URLSearchParams(window.location.search).get('preview') === '1';
+      let themeKey = 'matrix';
+      let density = IS_PREVIEW ? 52 : 50; // 0..100
+      let cols = 150;
+      let rows = 84;
+      let cellW = 12;
+      let cellH = 12;
+      let fontSize = 12;
+
+      let codeScrollY = 0;
+
+      // Normalized cursor (0..1)
+      let targetMouseX = 0.65;
+      let targetMouseY = 0.48;
+
+      // Scorpion body state (screen pixels)
+      let S = 380; // overall scale (~38-44% of screen width)
+      let bodyX = 620;
+      let bodyY = 520;
+      let bodyAngle = -0.18;
+      let velX = 0;
+      let velY = 0;
+      let speedSmooth = 0;
+      let combatBlend = 0;
+
+      // 8 IK legs (world-space planted feet)
+      const legs = [];
+      let legSwapCooldown = 0;
+
+      // Tail whip / strike state
+      let strikeActive = false;
+      let strikeElapsed = 0;
+      const STRIKE_OUT_MS = 0.12;   // sharp 120ms whip forward
+      const STRIKE_HOLD_MS = 0.06;  // crisp white-hot impact flash
+      const STRIKE_BACK_MS = 0.36;  // smooth recoil to C-arch
+      let strikeTargetX = 0;
+      let strikeTargetY = 0;
+      let impactFlash = 0;
+      let clawSnap = 0;
+
+      // Shattered-glass spiderweb cracks (max 4, last 6.5–7.8s)
+      const cracks = [];
+
+      function densityToCols(w, d) {
+        const clamped = Math.max(0, Math.min(100, Number(d) || 0));
+        // On 1920px: d=0 -> ~105, d=50 -> ~150, d=100 -> ~200
+        const baseAt1080 = 105 + (clamped / 100) * 95;
+        const scale = Math.max(0.66, Math.min(1.5, w / 1920));
+        return Math.max(82, Math.min(220, Math.round(baseAt1080 * scale)));
+      }
+
+      function computeScale() {
+        return Math.max(190, Math.min(width * 0.40, height * 0.68));
+      }
+
+      function buildLegs() {
+        legs.length = 0;
+        // 4 legs per side with body-local hip anchors and wide natural rest offsets
+        const hipSpecs = [
+          { lx:  0.075, ly: 0.068, rx:  0.195, ry: 0.215, l1: 0.125, l2: 0.120 },
+          { lx:  0.025, ly: 0.078, rx:  0.065, ry: 0.255, l1: 0.130, l2: 0.125 },
+          { lx: -0.028, ly: 0.078, rx: -0.075, ry: 0.250, l1: 0.130, l2: 0.128 },
+          { lx: -0.082, ly: 0.066, rx: -0.220, ry: 0.218, l1: 0.138, l2: 0.135 }
+        ];
+
+        for (let i = 0; i < 4; i++) {
+          for (let side = -1; side <= 1; side += 2) {
+            const sp = hipSpecs[i];
+            const restLocalX = sp.rx;
+            const restLocalY = sp.ry * side;
+            const restWorld = localToWorld(restLocalX, restLocalY);
+            legs.push({
+              index: i,
+              side,
+              group: (i + (side > 0 ? 1 : 0)) % 2, // alternating tetrapod groups
+              hipLx: sp.lx,
+              hipLy: sp.ly * side,
+              restLx: restLocalX,
+              restLy: restLocalY,
+              l1: sp.l1,
+              l2: sp.l2,
+              footX: restWorld.x,
+              footY: restWorld.y,
+              startX: restWorld.x,
+              startY: restWorld.y,
+              goalX: restWorld.x,
+              goalY: restWorld.y,
+              stepT: 1.0,
+              lift: 0
+            });
+          }
+        }
+      }
+
+      function localToWorld(lx, ly) {
+        const ca = Math.cos(bodyAngle);
+        const sa = Math.sin(bodyAngle);
+        return {
+          x: bodyX + (lx * ca - ly * sa) * S,
+          y: bodyY + (lx * sa + ly * ca) * S
+        };
+      }
+
+      function buildCodeLayers() {
+        const th = THEMES[themeKey] || THEMES.matrix;
+        const cw = Math.max(1, width);
+        const ch = Math.max(1, height);
+
+        codeDimCanvas.width = cw;
+        codeDimCanvas.height = ch;
+        codeLitCanvas.width = cw;
+        codeLitCanvas.height = ch;
+
+        codeDimCtx.clearRect(0, 0, cw, ch);
+        codeLitCtx.clearRect(0, 0, cw, ch);
+
+        const colCount = width >= 1500 ? 4 : 3;
+        const colSpan = cw / colCount;
+        const codeFont = Math.max(9, Math.min(12, Math.round(cw / 160)));
+        const lineH = Math.round(codeFont * 1.48);
+        const fontSpec = `500 ${codeFont}px Consolas, "Cascadia Mono", "Courier New", monospace`;
+
+        codeDimCtx.font = fontSpec;
+        codeDimCtx.fillStyle = th.codeDim;
+        codeDimCtx.textBaseline = 'top';
+
+        codeLitCtx.font = fontSpec;
+        codeLitCtx.fillStyle = th.codeLit;
+        codeLitCtx.textBaseline = 'top';
+
+        const totalLines = Math.ceil(ch / lineH) + 2;
+        for (let c = 0; c < colCount; c++) {
+          const x = Math.round(c * colSpan + 16);
+          const offset = c * 11;
+          for (let r = 0; r < totalLines; r++) {
+            const line = CODE_LINES[(r + offset) % CODE_LINES.length];
+            const y = r * lineH;
+            codeDimCtx.fillText(line, x, y);
+            codeLitCtx.fillText(line, x, y);
+          }
+        }
+      }
+
+      function computeGrid() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const prevW = width;
+        const prevH = height;
+        width = Math.max(1, window.innerWidth);
+        height = Math.max(1, window.innerHeight);
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        cols = densityToCols(width, density);
+        cellW = width / cols;
+        // Nearly square cells match offscreen image ratio cleanly for crisp anatomy
+        rows = Math.max(44, Math.round(height / (cellW * 1.04)));
+        cellH = height / rows;
+        fontSize = Math.max(7, Math.round(Math.min(cellW * 1.38, cellH * 1.05)));
+
+        ctx.font = `700 ${fontSize}px Consolas, "Cascadia Mono", "Courier New", monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        offCanvas.width = cols;
+        offCanvas.height = rows;
+        bloomCanvas.width = cols;
+        bloomCanvas.height = rows;
+
+        S = computeScale();
+        if (prevW <= 1 || prevH <= 1) {
+          bodyX = width * 0.42;
+          bodyY = height * 0.56;
+          buildLegs();
+        } else {
+          const sx = width / prevW;
+          const sy = height / prevH;
+          bodyX *= sx;
+          bodyY *= sy;
+          for (let i = 0; i < legs.length; i++) {
+            legs[i].footX *= sx;
+            legs[i].footY *= sy;
+            legs[i].startX *= sx;
+            legs[i].startY *= sy;
+            legs[i].goalX *= sx;
+            legs[i].goalY *= sy;
+          }
+        }
+
+        buildCodeLayers();
+      }
+
+      function applySettings(theme, newDensity) {
+        if (typeof theme === 'string' && Object.prototype.hasOwnProperty.call(THEMES, theme)) {
+          themeKey = theme;
+          buildCodeLayers();
+        }
+        if (newDensity !== undefined && newDensity !== null && !Number.isNaN(Number(newDensity))) {
+          const next = Math.max(0, Math.min(100, Math.round(Number(newDensity))));
+          if (next !== density) {
+            density = next;
+            computeGrid();
+          }
+        }
+      }
+
+      // ---- Shattered-glass spiderweb crack generator ----
+      function spawnSpiderwebCrack(xPx, yPx) {
+        const rayCount = 8 + Math.floor(Math.random() * 3); // 8–10 radial rays
+        const maxRadius = Math.min(width, height) * (0.14 + Math.random() * 0.07);
+        const rays = [];
+        const secondary = [];
+        const shards = [];
+
+        for (let i = 0; i < rayCount; i++) {
+          const baseAng = (i / rayCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.34;
+          const rLen = maxRadius * (0.62 + Math.random() * 0.48);
+          const steps = 4 + Math.floor(Math.random() * 2);
+          const pts = [{ x: xPx, y: yPx }];
+          let curA = baseAng;
+          for (let s = 1; s <= steps; s++) {
+            const frac = s / steps;
+            const dist = rLen * frac * (0.90 + Math.random() * 0.16);
+            curA += (Math.random() - 0.5) * 0.18;
+            const px = xPx + Math.cos(curA) * dist;
+            const py = yPx + Math.sin(curA) * dist;
+            pts.push({ x: px, y: py });
+
+            // Forking secondary branch
+            if (s >= 2 && s < steps && Math.random() < 0.65) {
+              const fAng = curA + (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.55);
+              const fLen = rLen * (0.22 + Math.random() * 0.20);
+              const midX = px + Math.cos(fAng) * fLen * 0.55;
+              const midY = py + Math.sin(fAng) * fLen * 0.55;
+              const endX = midX + Math.cos(fAng + (Math.random() - 0.5) * 0.3) * fLen * 0.48;
+              const endY = midY + Math.sin(fAng + (Math.random() - 0.5) * 0.3) * fLen * 0.48;
+              secondary.push([{ x: px, y: py }, { x: midX, y: midY }, { x: endX, y: endY }]);
+            }
+          }
+          rays.push(pts);
+        }
+
+        // Concentric polygonal spiderweb cross-bridges between neighboring rays
+        const rings = [];
+        const ringLevels = [1, 2, 3];
+        for (let ri = 0; ri < ringLevels.length; ri++) {
+          const idx = ringLevels[ri];
+          for (let i = 0; i < rayCount; i++) {
+            if (Math.random() < 0.22) continue; // natural broken gaps
+            const rA = rays[i];
+            const rB = rays[(i + 1) % rayCount];
+            if (rA.length > idx && rB.length > idx) {
+              rings.push([rA[idx], rB[idx]]);
+            }
+          }
+        }
+
+        // ASCII glass shards & sparks
+        const shardCount = 16 + Math.floor(Math.random() * 10);
+        for (let i = 0; i < shardCount; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const d = maxRadius * (0.08 + Math.random() * 0.85);
+          shards.push({
+            x: xPx + Math.cos(a) * d,
+            y: yPx + Math.sin(a) * d,
+            ch: SHARD_CHARS[i % SHARD_CHARS.length],
+            bright: Math.random() > 0.45
+          });
+        }
+
+        cracks.push({
+          x: xPx,
+          y: yPx,
+          radius: maxRadius,
+          age: 0,
+          life: 6.5 + Math.random() * 1.3, // 6.5–7.8 seconds
+          rays,
+          secondary,
+          rings,
+          shards
+        });
+
+        while (cracks.length > 4) {
+          cracks.shift();
+        }
+      }
+
+      function triggerStrike(nx, ny) {
+        strikeTargetX = Math.max(0, Math.min(width, nx * width));
+        strikeTargetY = Math.max(0, Math.min(height, ny * height));
+        strikeActive = true;
+        strikeElapsed = 0;
+        impactFlash = 1.0;
+        clawSnap = 1.0;
+
+        // Turn strongly toward click point
+        const dx = strikeTargetX - bodyX;
+        const dy = strikeTargetY - bodyY;
+        if (Math.hypot(dx, dy) > 8) {
+          bodyAngle += shortestAngleDiff(bodyAngle, Math.atan2(dy, dx)) * 0.55;
+        }
+
+        spawnSpiderwebCrack(strikeTargetX, strikeTargetY);
+      }
+
+      function handleIncomingMessage(raw) {
+        let msg = raw;
+        if (typeof msg === 'string') {
+          try {
+            msg = JSON.parse(msg);
+          } catch {
+            return;
+          }
+        }
+        if (!msg || typeof msg !== 'object') return;
+
+        if (msg.type === 'mouse') {
+          if (typeof msg.x === 'number' && !Number.isNaN(msg.x)) {
+            targetMouseX = Math.max(0, Math.min(1, msg.x));
+          }
+          if (typeof msg.y === 'number' && !Number.isNaN(msg.y)) {
+            targetMouseY = Math.max(0, Math.min(1, msg.y));
+          }
+          if (msg.clicked === true) {
+            triggerStrike(targetMouseX, targetMouseY);
+          }
+        } else if (msg.type === 'settings') {
+          applySettings(msg.theme, msg.density);
+        }
+      }
+
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.addEventListener('message', (event) => {
+          handleIncomingMessage(event.data);
+        });
+      }
+
+      window.addEventListener('mousemove', (e) => {
+        if (width > 0 && height > 0) {
+          targetMouseX = Math.max(0, Math.min(1, e.clientX / width));
+          targetMouseY = Math.max(0, Math.min(1, e.clientY / height));
+        }
+      }, { passive: true });
+
+      window.addEventListener('mousedown', (e) => {
+        if (e.button === 0 && width > 0 && height > 0) {
+          const nx = Math.max(0, Math.min(1, e.clientX / width));
+          const ny = Math.max(0, Math.min(1, e.clientY / height));
+          targetMouseX = nx;
+          targetMouseY = ny;
+          triggerStrike(nx, ny);
+        }
+      }, { passive: true });
+
+      window.addEventListener('resize', computeGrid, { passive: true });
+
+      function shortestAngleDiff(from, to) {
+        let diff = (to - from) % (Math.PI * 2);
+        if (diff > Math.PI) diff -= Math.PI * 2;
+        if (diff < -Math.PI) diff += Math.PI * 2;
+        return diff;
+      }
+
+      // ---- Analytical 2-bone Inverse Kinematics ----
+      function solveIK2(hipX, hipY, footX, footY, len1, len2, bendDir) {
+        const dx = footX - hipX;
+        const dy = footY - hipY;
+        const rawD = Math.hypot(dx, dy);
+        const maxD = len1 + len2 - 1;
+        const minD = Math.abs(len1 - len2) + 1;
+        const d = Math.max(minD, Math.min(maxD, rawD));
+
+        const baseAng = Math.atan2(dy, dx);
+        const cosA = Math.max(-1, Math.min(1, (len1 * len1 + d * d - len2 * len2) / (2 * len1 * d)));
+        const angle = baseAng + bendDir * Math.acos(cosA);
+
+        return {
+          x: hipX + Math.cos(angle) * len1,
+          y: hipY + Math.sin(angle) * len1
+        };
+      }
+
+      // ---- Offscreen grayscale drawing primitives ----
+      function drawCapsuleGray(x0, y0, x1, y1, r, lumCore, lumEdge) {
+        offCtx.lineCap = 'round';
+        offCtx.lineJoin = 'round';
+        if (lumEdge > 0) {
+          const e = Math.round(lumEdge);
+          offCtx.strokeStyle = `rgb(${e},${e},${e})`;
+          offCtx.lineWidth = r * 2.15;
+          offCtx.beginPath();
+          offCtx.moveTo(x0, y0);
+          offCtx.lineTo(x1, y1);
+          offCtx.stroke();
+        }
+        const c = Math.round(lumCore);
+        offCtx.strokeStyle = `rgb(${c},${c},${c})`;
+        offCtx.lineWidth = r * 1.15;
+        offCtx.beginPath();
+        offCtx.moveTo(x0, y0);
+        offCtx.lineTo(x1, y1);
+        offCtx.stroke();
+      }
+
+      function drawOvalGray(cx, cy, rx, ry, rot, lumOuter, lumMid, lumCore) {
+        offCtx.save();
+        offCtx.translate(cx, cy);
+        offCtx.rotate(rot);
+
+        const o = Math.round(lumOuter);
+        offCtx.fillStyle = `rgb(${o},${o},${o})`;
+        offCtx.beginPath();
+        offCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        offCtx.fill();
+
+        const m = Math.round(lumMid);
+        offCtx.fillStyle = `rgb(${m},${m},${m})`;
+        offCtx.beginPath();
+        offCtx.ellipse(0, 0, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
+        offCtx.fill();
+
+        if (lumCore > 0) {
+          const c = Math.round(lumCore);
+          offCtx.fillStyle = `rgb(${c},${c},${c})`;
+          offCtx.beginPath();
+          offCtx.ellipse(0, 0, rx * 0.42, ry * 0.42, 0, 0, Math.PI * 2);
+          offCtx.fill();
+        }
+        offCtx.restore();
+      }
+
+      function drawScorpionOffscreen(t, whipFactor) {
+        offCtx.setTransform(1, 0, 0, 1, 0, 0);
+        offCtx.clearRect(0, 0, cols, rows);
+
+        // Work directly in screen pixels, mapped automatically onto the cols x rows grid
+        offCtx.setTransform(cols / width, 0, 0, rows / height, 0, 0);
+
+        const ca = Math.cos(bodyAngle);
+        const sa = Math.sin(bodyAngle);
+        const fx = ca;
+        const fy = sa;
+        const rx = -sa;
+        const ry = ca;
+
+        // 1. 8 Thick 3-Segment IK Legs (femur -> tibia -> sharp tarsus tip)
+        for (let i = 0; i < legs.length; i++) {
+          const leg = legs[i];
+          const hip = localToWorld(leg.hipLx, leg.hipLy);
+          const fxW = leg.footX;
+          const fyW = leg.footY - leg.lift;
+          const l1 = leg.l1 * S;
+          const l2 = leg.l2 * S;
+          const bendDir = leg.side < 0 ? 1 : -1;
+          const knee = solveIK2(hip.x, hip.y, fxW, fyW, l1, l2, bendDir);
+
+          // Extended sharp tarsus tip slightly past planted foot
+          const tibiaAng = Math.atan2(fyW - knee.y, fxW - knee.x);
+          const tipX = fxW + Math.cos(tibiaAng) * S * 0.030;
+          const tipY = fyW + Math.sin(tibiaAng) * S * 0.030;
+
+          // Femur (thickest)
+          drawCapsuleGray(hip.x, hip.y, knee.x, knee.y, S * 0.0155, 195, 92);
+          // Tibia
+          drawCapsuleGray(knee.x, knee.y, fxW, fyW, S * 0.0125, 170, 74);
+          // Sharp tarsus tip
+          drawCapsuleGray(fxW, fyW, tipX, tipY, S * 0.0075, 225, 68);
+          // Bright knee joint knuckle
+          drawOvalGray(knee.x, knee.y, S * 0.018, S * 0.016, tibiaAng, 115, 215, 250);
+        }
+
+        // 2. Massive Front Articulated Pincers (Arms + Dual-Finger Curved Claws)
+        const pincerBreath = Math.sin(t * (2.2 + combatBlend * 2.4)) * (0.06 + combatBlend * 0.08);
+        const jawAngle = (0.30 + combatBlend * 0.24 + Math.sin(t * 2.8) * 0.07) * (1.0 - clawSnap * 0.72);
+
+        for (let side = -1; side <= 1; side += 2) {
+          const shoulder = localToWorld(0.095, side * 0.065);
+          const armAng = bodyAngle + side * (0.98 - combatBlend * 0.14 + pincerBreath);
+          const elbowX = shoulder.x + Math.cos(armAng) * S * 0.145;
+          const elbowY = shoulder.y + Math.sin(armAng) * S * 0.145;
+
+          const foreAng = bodyAngle + side * (0.18 - combatBlend * 0.10 + pincerBreath * 0.5);
+          const wristX = elbowX + Math.cos(foreAng) * S * 0.140;
+          const wristY = elbowY + Math.sin(foreAng) * S * 0.140;
+
+          // Thick articulated arm segments
+          drawCapsuleGray(shoulder.x, shoulder.y, elbowX, elbowY, S * 0.022, 200, 96);
+          drawCapsuleGray(elbowX, elbowY, wristX, wristY, S * 0.025, 218, 108);
+          drawOvalGray(elbowX, elbowY, S * 0.028, S * 0.025, foreAng, 115, 210, 248);
+
+          // Large thick curved palm of the claw (chela)
+          const palmAng = bodyAngle + side * (0.06 - combatBlend * 0.08);
+          const palmCx = wristX + Math.cos(palmAng) * S * 0.058;
+          const palmCy = wristY + Math.sin(palmAng) * S * 0.058;
+          drawOvalGray(palmCx, palmCy, S * 0.072, S * 0.044, palmAng, 118, 205, 252);
+
+          // Heavy open U-/C-shaped pincer hooks with sharp tips and a clear front gap (never a closed ring)
+          offCtx.save();
+          offCtx.translate(palmCx, palmCy);
+          offCtx.rotate(palmAng);
+          offCtx.lineCap = 'round';
+          offCtx.lineJoin = 'round';
+
+          const spread = 0.032 + (jawAngle * 0.048); // keeps a clear open gap between both tips even on snap
+
+          // Helper for tapered curved claw finger (thick base -> sharp hooked tip)
+          function drawClawFinger(sign, outerScale) {
+            const p0x = S * 0.036;
+            const p0y = sign * S * 0.022;
+            const p1x = S * 0.098 * outerScale;
+            const p1y = sign * (S * 0.068 + spread * S * 0.55);
+            const p2x = S * 0.162 * outerScale;
+            const p2y = sign * (S * 0.034 + spread * S * 0.80); // open gap at tips!
+            const midX = 0.25 * p0x + 0.5 * p1x + 0.25 * p2x;
+            const midY = 0.25 * p0y + 0.5 * p1y + 0.25 * p2y;
+
+            // Thick base half
+            offCtx.strokeStyle = 'rgb(96,96,96)';
+            offCtx.lineWidth = S * 0.030;
+            offCtx.beginPath();
+            offCtx.moveTo(p0x, p0y);
+            offCtx.quadraticCurveTo((p0x + p1x) * 0.5, (p0y + p1y) * 0.5, midX, midY);
+            offCtx.stroke();
+
+            offCtx.strokeStyle = 'rgb(240,240,240)';
+            offCtx.lineWidth = S * 0.015;
+            offCtx.stroke();
+
+            // Tapered sharp hooked tip half
+            offCtx.strokeStyle = 'rgb(112,112,112)';
+            offCtx.lineWidth = S * 0.018;
+            offCtx.beginPath();
+            offCtx.moveTo(midX, midY);
+            offCtx.quadraticCurveTo((p1x + p2x) * 0.52, (p1y + p2y) * 0.56, p2x, p2y);
+            offCtx.stroke();
+
+            offCtx.strokeStyle = 'rgb(255,255,255)';
+            offCtx.lineWidth = S * 0.009;
+            offCtx.stroke();
+          }
+
+          drawClawFinger(side, 1.0);
+          drawClawFinger(-side, 0.92);
+
+          offCtx.restore();
+        }
+
+        // 3. Broad Elongated Armored Body (Carapace + 7 Ribbed Plates + White Spine Ridge)
+        // Dark aura halo under body for volumetric contrast
+        drawOvalGray(bodyX, bodyY, S * 0.19, S * 0.115, bodyAngle, 42, 42, 0);
+
+        const plateCount = 7;
+        for (let p = plateCount - 1; p >= 0; p--) {
+          const u = p / (plateCount - 1); // 0 = front head, 1 = rear abdomen
+          const lx = 0.115 - u * 0.255;
+          const widthProfile = Math.sin(0.32 + u * 2.28);
+          const plateRx = S * (0.042 - u * 0.006);
+          const plateRy = S * (0.056 + widthProfile * 0.044) * (1.0 - u * 0.14);
+          const px = bodyX + fx * lx * S;
+          const py = bodyY + fy * lx * S;
+
+          // Crisp dark seam groove separating armor plates
+          drawOvalGray(px - fx * S * 0.012, py - fy * S * 0.012, plateRx * 1.18, plateRy * 1.09, bodyAngle, 6, 6, 6);
+          // Main glowing armor plate
+          drawOvalGray(px, py, plateRx * 0.90, plateRy, bodyAngle, 118, 206, 255);
+          // Bright ribbed transverse highlight edge
+          drawCapsuleGray(
+            px - rx * plateRy * 0.72,
+            py - ry * plateRy * 0.72,
+            px + rx * plateRy * 0.72,
+            py + ry * plateRy * 0.72,
+            S * 0.0095,
+            245,
+            110
+          );
+        }
+
+        // Bright white dorsal spine ridge down center of body
+        const spineFront = localToWorld(0.115, 0);
+        const spineBack = localToWorld(-0.145, 0);
+        drawCapsuleGray(spineFront.x, spineFront.y, spineBack.x, spineBack.y, S * 0.018, 255, 145);
+
+        // Head shield & bright front eyes
+        const head = localToWorld(0.125, 0);
+        drawOvalGray(head.x, head.y, S * 0.048, S * 0.068, bodyAngle, 130, 218, 255);
+        const eyeL = localToWorld(0.155, -0.024);
+        const eyeR = localToWorld(0.155, 0.024);
+        drawOvalGray(eyeL.x, eyeL.y, S * 0.013, S * 0.013, 0, 200, 255, 255);
+        drawOvalGray(eyeR.x, eyeR.y, S * 0.013, S * 0.013, 0, 200, 255, 255);
+
+        // 4. Sweeping C-Curved Segmented Tail (Metasoma: 8 thick rounded segments + curved stinger)
+        const tailBase = localToWorld(-0.155, 0);
+        const sway = Math.sin(t * 2.1) * (0.08 + combatBlend * 0.09);
+
+        // Resting C-shaped curve sweeping sideways and forward overhead (never a straight stick!)
+        const calmCtrl1 = localToWorld(-0.34, 0.16 + sway);
+        const calmCtrl2 = localToWorld(-0.28, 0.42 + sway * 1.1);
+        const calmTip = localToWorld(0.06 + combatBlend * 0.06, 0.24 + sway * 0.8);
+
+        // On click whip, tail snaps forward straight into strikeTargetX/Y
+        const tipX = calmTip.x + (strikeTargetX - calmTip.x) * whipFactor;
+        const tipY = calmTip.y + (strikeTargetY - calmTip.y) * whipFactor;
+        const c1x = calmCtrl1.x + ((tailBase.x + tipX) * 0.5 - calmCtrl1.x) * whipFactor * 0.85;
+        const c1y = calmCtrl1.y + ((tailBase.y + tipY) * 0.5 - calmCtrl1.y) * whipFactor * 0.85;
+        const c2x = calmCtrl2.x + ((tailBase.x + tipX) * 0.55 - calmCtrl2.x) * whipFactor * 0.88;
+        const c2y = calmCtrl2.y + ((tailBase.y + tipY) * 0.55 - calmCtrl2.y) * whipFactor * 0.88;
+
+        const tailSegs = 8;
+        let prevX = tailBase.x;
+        let prevY = tailBase.y;
+
+        for (let i = 1; i <= tailSegs; i++) {
+          const u = i / tailSegs;
+          const inv = 1.0 - u;
+          // Cubic Bezier tail spine
+          const px = inv * inv * inv * tailBase.x
+            + 3 * inv * inv * u * c1x
+            + 3 * inv * u * u * c2x
+            + u * u * u * tipX;
+          const py = inv * inv * inv * tailBase.y
+            + 3 * inv * inv * u * c1y
+            + 3 * inv * u * u * c2y
+            + u * u * u * tipY;
+
+          const segAng = Math.atan2(py - prevY, px - prevX);
+          const segR = S * (0.044 - u * 0.014);
+
+          // Thinner, dimmer connecting joint so dark gaps remain visible between tail segments
+          drawCapsuleGray(prevX, prevY, px, py, segR * 0.42, 128, 38);
+
+          if (i < tailSegs) {
+            // Subtle dark collar for sharp segment separation
+            drawOvalGray(px, py, segR * 1.24, segR * 1.04, segAng, 8, 8, 8);
+            drawOvalGray(px, py, segR * 1.06, segR * 0.88, segAng, 124, 214, 255);
+          } else {
+            // Swollen glowing venom vesicle (telson)
+            drawOvalGray(px, py, S * 0.046, S * 0.036, segAng, 160, 238, 255);
+
+            // Sharp curved incandescent white-hot stinger hook
+            offCtx.save();
+            offCtx.translate(px, py);
+            offCtx.rotate(segAng);
+            offCtx.lineCap = 'round';
+            offCtx.strokeStyle = 'rgb(168,168,168)';
+            offCtx.lineWidth = S * 0.030;
+            offCtx.beginPath();
+            offCtx.moveTo(S * 0.025, 0);
+            offCtx.quadraticCurveTo(S * 0.072, -S * 0.018, S * 0.105, S * 0.018);
+            offCtx.stroke();
+
+            offCtx.strokeStyle = 'rgb(255,255,255)';
+            offCtx.lineWidth = S * 0.016;
+            offCtx.stroke();
+            offCtx.restore();
+          }
+
+          prevX = px;
+          prevY = py;
+        }
+      }
+
+      function drawLitCodeSpotlight(cx, cy, radius, intensity) {
+        if (intensity <= 0.01 || radius < 10) return;
+        const size = Math.ceil(radius * 2);
+        if (spotCanvas.width !== size || spotCanvas.height !== size) {
+          spotCanvas.width = size;
+          spotCanvas.height = size;
+        }
+
+        spotCtx.setTransform(1, 0, 0, 1, 0, 0);
+        spotCtx.globalCompositeOperation = 'source-over';
+        spotCtx.clearRect(0, 0, size, size);
+
+        // Draw scrolling slice of lit neon IDE code (clamped safely near screen edges)
+        const sy1 = Math.floor(cy - radius - codeScrollY);
+        const modY = ((sy1 % height) + height) % height;
+        const sxRaw = Math.floor(cx - radius);
+        const srcX = Math.max(0, sxRaw);
+        const srcW = Math.min(width, sxRaw + size) - srcX;
+        const dstX = srcX - sxRaw;
+
+        if (srcW > 0) {
+          spotCtx.drawImage(codeLitCanvas, srcX, modY, srcW, size, dstX, 0, srcW, size);
+          if (modY + size > height) {
+            const remain = (modY + size) - height;
+            spotCtx.drawImage(codeLitCanvas, srcX, 0, srcW, remain, dstX, size - remain, srcW, remain);
+          }
+        }
+
+        // Mask with soft radial gradient
+        spotCtx.globalCompositeOperation = 'destination-in';
+        const grad = spotCtx.createRadialGradient(radius, radius, 0, radius, radius, radius);
+        grad.addColorStop(0.0, `rgba(255,255,255,${intensity.toFixed(3)})`);
+        grad.addColorStop(0.45, `rgba(255,255,255,${(intensity * 0.55).toFixed(3)})`);
+        grad.addColorStop(1.0, 'rgba(255,255,255,0)');
+        spotCtx.fillStyle = grad;
+        spotCtx.fillRect(0, 0, size, size);
+
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(spotCanvas, cx - radius, cy - radius);
+      }
+
+      function drawPolyline(pts) {
+        if (pts.length < 2) return;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) {
+          ctx.lineTo(pts[i].x, pts[i].y);
+        }
+        ctx.stroke();
+      }
+
+      function renderCracks(dt, th) {
+        for (let i = cracks.length - 1; i >= 0; i--) {
+          const cr = cracks[i];
+          cr.age += dt;
+          if (cr.age >= cr.life) {
+            cracks.splice(i, 1);
+            continue;
+          }
+
+          const rem = 1.0 - cr.age / cr.life;
+          const flash = cr.age < 0.16 ? 1.0 : Math.pow(rem, 0.72);
+
+          // Illuminate IDE code around crack
+          drawLitCodeSpotlight(cr.x, cr.y, cr.radius * 1.35, 0.65 * flash);
+
+          // Soft neon bloom halo behind crack
+          ctx.globalCompositeOperation = 'lighter';
+          const grad = ctx.createRadialGradient(cr.x, cr.y, 0, cr.x, cr.y, cr.radius * 0.9);
+          grad.addColorStop(0, th.spotRgba);
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = flash * (cr.age < 0.16 ? 1.8 : 0.85);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cr.x, cr.y, cr.radius * 0.9, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Outer neon crack glow
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = th.crackNeon;
+          ctx.globalAlpha = flash * 0.58;
+          ctx.lineWidth = 4.2;
+          for (let r = 0; r < cr.rays.length; r++) drawPolyline(cr.rays[r]);
+          ctx.lineWidth = 2.6;
+          for (let r = 0; r < cr.secondary.length; r++) drawPolyline(cr.secondary[r]);
+          for (let r = 0; r < cr.rings.length; r++) drawPolyline(cr.rings[r]);
+
+          // Crisp incandescent white-neon core lines
+          ctx.strokeStyle = th.crackCore;
+          ctx.globalAlpha = flash * 0.95;
+          ctx.lineWidth = 1.4;
+          for (let r = 0; r < cr.rays.length; r++) drawPolyline(cr.rays[r]);
+          ctx.lineWidth = 1.0;
+          for (let r = 0; r < cr.secondary.length; r++) drawPolyline(cr.secondary[r]);
+          for (let r = 0; r < cr.rings.length; r++) drawPolyline(cr.rings[r]);
+
+          // Tiny ASCII glass shards & sparks
+          ctx.font = `700 ${Math.max(10, fontSize)}px Consolas, "Cascadia Mono", monospace`;
+          ctx.fillStyle = th.crackNeon;
+          ctx.globalAlpha = flash * 0.72;
+          for (let s = 0; s < cr.shards.length; s++) {
+            const sh = cr.shards[s];
+            if (!sh.bright) ctx.fillText(sh.ch, sh.x, sh.y);
+          }
+          ctx.fillStyle = th.crackCore;
+          ctx.globalAlpha = flash * 0.96;
+          for (let s = 0; s < cr.shards.length; s++) {
+            const sh = cr.shards[s];
+            if (sh.bright) ctx.fillText(sh.ch, sh.x, sh.y);
+          }
+        }
+        ctx.globalAlpha = 1.0;
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      function render(nowMs) {
+        if (paused) {
+          rafId = null;
+          return;
+        }
+
+        // Fixed ~33 FPS cap for low CPU usage
+        const targetFps = Math.min(33, maxFps);
+        const minInterval = 1000 / targetFps;
+        if (lastRenderMs && (nowMs - lastRenderMs) < (minInterval - 1.5)) {
+          rafId = requestAnimationFrame(render);
+          return;
+        }
+
+        const dt = lastFrameMs ? Math.min(0.055, Math.max(0.001, (nowMs - lastFrameMs) / 1000)) : 0.03;
+        lastFrameMs = nowMs;
+        lastRenderMs = nowMs;
+        const t = nowMs * 0.001;
+
+        const th = THEMES[themeKey] || THEMES.matrix;
+
+        // ---- Update scorpion steering & inertia ----
+        const goalX = targetMouseX * width;
+        const goalY = targetMouseY * height;
+        const dx = goalX - bodyX;
+        const dy = goalY - bodyY;
+        const dist = Math.hypot(dx, dy);
+
+        const combatRadius = S * 0.56;
+        const inCombat = dist < combatRadius;
+        combatBlend += ((inCombat ? 1 : 0) - combatBlend) * (1 - Math.exp(-dt * 4.5));
+
+        if (dist > 10) {
+          const desiredAngle = Math.atan2(dy, dx);
+          bodyAngle += shortestAngleDiff(bodyAngle, desiredAngle) * (1 - Math.exp(-dt * (inCombat ? 4.2 : 2.8)));
+        }
+
+        let targetVx = 0;
+        let targetVy = 0;
+        if (!inCombat && !strikeActive) {
+          const maxSpeed = S * 0.42;
+          const speed = Math.min(maxSpeed, (dist - combatRadius * 0.72) * 1.15);
+          targetVx = Math.cos(bodyAngle) * Math.max(0, speed);
+          targetVy = Math.sin(bodyAngle) * Math.max(0, speed);
+        }
+
+        const accel = 1 - Math.exp(-dt * 5.2);
+        velX += (targetVx - velX) * accel;
+        velY += (targetVy - velY) * accel;
+        bodyX += velX * dt;
+        bodyY += velY * dt;
+
+        const margin = S * 0.28;
+        bodyX = Math.max(margin, Math.min(width - margin, bodyX));
+        bodyY = Math.max(margin, Math.min(height - margin, bodyY));
+        speedSmooth = Math.hypot(velX, velY);
+
+        // ---- Update 8 world-space IK legs (heavy alternating tetrapod gait) ----
+        legSwapCooldown = Math.max(0, legSwapCooldown - dt);
+        const stepThresh = S * (0.068 + (speedSmooth > 15 ? 0.015 : 0.032));
+        let movingGroup0 = 0;
+        let movingGroup1 = 0;
+        for (let i = 0; i < legs.length; i++) {
+          if (legs[i].stepT < 1.0) {
+            if (legs[i].group === 0) movingGroup0++;
+            else movingGroup1++;
+          }
+        }
+
+        for (let i = 0; i < legs.length; i++) {
+          const leg = legs[i];
+          const hip = localToWorld(leg.hipLx, leg.hipLy);
+          const rest = localToWorld(leg.restLx, leg.restLy);
+          const maxReach = (leg.l1 + leg.l2) * S * 0.94;
+          const dHip = Math.hypot(leg.footX - hip.x, leg.footY - hip.y);
+          const emergency = dHip > maxReach * 0.92;
+
+          if (emergency) {
+            // Force immediate recovery step bypassing cooldown and gait locks
+            leg.startX = leg.footX;
+            leg.startY = leg.footY;
+            leg.goalX = rest.x + velX * 0.14;
+            leg.goalY = rest.y + velY * 0.14;
+            leg.stepT = 0.0;
+          } else if (leg.stepT >= 1.0) {
+            const dFoot = Math.hypot(rest.x - leg.footX, rest.y - leg.footY);
+            const otherMoving = leg.group === 0 ? movingGroup1 : movingGroup0;
+            if (dFoot > stepThresh && otherMoving === 0 && legSwapCooldown <= 0) {
+              leg.startX = leg.footX;
+              leg.startY = leg.footY;
+              leg.goalX = rest.x + velX * 0.16;
+              leg.goalY = rest.y + velY * 0.16;
+              leg.stepT = 0.0;
+              legSwapCooldown = 0.035;
+              if (leg.group === 0) movingGroup0++;
+              else movingGroup1++;
+            }
+          }
+
+          if (leg.stepT < 1.0) {
+            const stepRate = (emergency ? 8.5 : 5.4) + (speedSmooth / Math.max(40, S * 0.35)) * 2.8;
+            leg.stepT = Math.min(1.0, leg.stepT + dt * stepRate);
+            const p = leg.stepT;
+            const smooth = p * p * (3 - 2 * p);
+            leg.footX = leg.startX + (leg.goalX - leg.startX) * smooth;
+            leg.footY = leg.startY + (leg.goalY - leg.startY) * smooth;
+            leg.lift = Math.sin(p * Math.PI) * S * 0.048;
+          }
+
+          // Hard-clamp foot position within maxReach of hip so legs never stretch into long straight sticks
+          const fdx = leg.footX - hip.x;
+          const fdy = leg.footY - hip.y;
+          const clampedDist = Math.hypot(fdx, fdy);
+          if (clampedDist > maxReach && clampedDist > 0.001) {
+            const k = maxReach / clampedDist;
+            leg.footX = hip.x + fdx * k;
+            leg.footY = hip.y + fdy * k;
+          }
+        }
+
+        // ---- Update tail whip strike ----
+        let whipFactor = 0;
+        if (strikeActive) {
+          strikeElapsed += dt;
+          if (strikeElapsed <= STRIKE_OUT_MS) {
+            const p = strikeElapsed / STRIKE_OUT_MS;
+            whipFactor = 1.0 - Math.pow(1.0 - p, 3);
+          } else if (strikeElapsed <= STRIKE_OUT_MS + STRIKE_HOLD_MS) {
+            whipFactor = 1.0;
+          } else if (strikeElapsed <= STRIKE_OUT_MS + STRIKE_HOLD_MS + STRIKE_BACK_MS) {
+            const p = (strikeElapsed - STRIKE_OUT_MS - STRIKE_HOLD_MS) / STRIKE_BACK_MS;
+            whipFactor = Math.pow(1.0 - p, 2);
+          } else {
+            strikeActive = false;
+            whipFactor = 0;
+          }
+        }
+        impactFlash = Math.max(0, impactFlash - dt * 4.5);
+        clawSnap = Math.max(0, clawSnap - dt * 3.8);
+
+        // ---- Stage 1: Draw volumetric grayscale scorpion on offscreenCanvas ----
+        drawScorpionOffscreen(t, whipFactor);
+
+        // ---- Stage 2A: Clear main canvas & draw dim IDE code background ----
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = th.bg;
+        ctx.fillRect(0, 0, width, height);
+
+        codeScrollY = (codeScrollY + dt * 6.5) % height;
+        const yOff = Math.floor(codeScrollY);
+        ctx.drawImage(codeDimCanvas, 0, yOff);
+        if (yOff > 0) {
+          ctx.drawImage(codeDimCanvas, 0, yOff - height);
+        }
+
+        // ---- Stage 2B: Dynamic radial illumination of background code under scorpion ----
+        drawLitCodeSpotlight(bodyX, bodyY, S * 0.72, 0.42 + impactFlash * 0.25);
+
+        // Soft ambient glow pool beneath scorpion
+        ctx.globalCompositeOperation = 'lighter';
+        const ambGrad = ctx.createRadialGradient(bodyX, bodyY, 0, bodyX, bodyY, S * 0.56);
+        ambGrad.addColorStop(0, th.spotRgba);
+        ambGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = ambGrad;
+        ctx.beginPath();
+        ctx.arc(bodyX, bodyY, S * 0.56, 0, Math.PI * 2);
+        ctx.fill();
+
+        // ---- Stage 2C: Render shattered-glass spiderweb cracks ----
+        renderCracks(dt, th);
+
+        // ---- Stage 2D: Neon Bloom halo from transparent-backed offscreenCanvas ----
+        bloomCtx.globalCompositeOperation = 'source-over';
+        bloomCtx.clearRect(0, 0, cols, rows);
+        bloomCtx.drawImage(offCanvas, 0, 0);
+        bloomCtx.globalCompositeOperation = 'source-in';
+        bloomCtx.fillStyle = th.bloom;
+        bloomCtx.fillRect(0, 0, cols, rows);
+
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.imageSmoothingEnabled = true;
+
+        // Wide soft outer neon halo (~40% reduced so ASCII characters stay crisp)
+        ctx.globalAlpha = 0.13;
+        ctx.drawImage(bloomCanvas, -cellW * 1.8, -cellH * 1.8, width + cellW * 3.6, height + cellH * 3.6);
+
+        // Mid vivid neon glow
+        ctx.globalAlpha = 0.16;
+        ctx.drawImage(bloomCanvas, -cellW * 0.6, -cellH * 0.6, width + cellW * 1.2, height + cellH * 1.2);
+
+        // Subtle hot core bloom directly from grayscale offscreenCanvas
+        ctx.globalAlpha = 0.07;
+        ctx.drawImage(offCanvas, 0, 0, width, height);
+
+        ctx.globalAlpha = 1.0;
+        ctx.globalCompositeOperation = 'source-over';
+
+        // ---- Stage 2E: Convert ImageData to crisp bucketed ASCII text ----
+        const img = offCtx.getImageData(0, 0, cols, rows).data;
+        for (let b = 0; b < BUCKETS; b++) bucketLen[b] = 0;
+
+        for (let r = 0; r < rows; r++) {
+          const py = (r + 0.5) * cellH;
+          const rowBase = r * cols * 4;
+          for (let c = 0; c < cols; c++) {
+            const v = img[rowBase + c * 4]; // grayscale (R == G == B)
+            if (v < 22) continue;
+
+            const norm = v / 255;
+            const ch = RAMP[Math.min(RAMP_MAX, Math.max(1, Math.round(norm * RAMP_MAX)))];
+
+            // Map intensity -> 6 buckets (high values hit pure white core #FFFFFF)
+            let b;
+            if (v >= 232) b = 5;
+            else if (v >= 198) b = 4;
+            else if (v >= 150) b = 3;
+            else if (v >= 102) b = 2;
+            else if (v >= 60) b = 1;
+            else b = 0;
+
+            const bi = bucketLen[b];
+            bucketChars[b][bi] = ch;
+            bucketX[b][bi] = (c + 0.5) * cellW;
+            bucketY[b][bi] = py;
+            bucketLen[b] = bi + 1;
+          }
+        }
+
+        ctx.font = `700 ${fontSize}px Consolas, "Cascadia Mono", "Courier New", monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        for (let b = 0; b < BUCKETS; b++) {
+          const count = bucketLen[b];
+          if (count === 0) continue;
+
+          ctx.fillStyle = th.buckets[b];
+          const chars = bucketChars[b];
+          const xs = bucketX[b];
+          const ys = bucketY[b];
+          for (let i = 0; i < count; i++) {
+            ctx.fillText(chars[i], xs[i], ys[i]);
+          }
+        }
+
+        // Brief incandescent white strike flash at impact point
+        if (impactFlash > 0.05) {
+          ctx.globalCompositeOperation = 'lighter';
+          const fr = S * 0.24 * impactFlash;
+          const fg = ctx.createRadialGradient(strikeTargetX, strikeTargetY, 0, strikeTargetX, strikeTargetY, fr);
+          fg.addColorStop(0, `rgba(255,255,255,${(impactFlash * 0.92).toFixed(3)})`);
+          fg.addColorStop(0.35, `rgba(255,255,255,${(impactFlash * 0.35).toFixed(3)})`);
+          fg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(strikeTargetX, strikeTargetY, fr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalCompositeOperation = 'source-over';
+        }
+
+        rafId = requestAnimationFrame(render);
+      }
+
+      window.setPaused = (p) => {
+        paused = Boolean(p);
+        if (paused) {
+          if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+          lastFrameMs = 0;
+          lastRenderMs = 0;
+        } else if (rafId === null) {
+          rafId = requestAnimationFrame(render);
+        }
+      };
+
+      window.setMaxFps = (fps) => {
+        maxFps = Number(fps) <= 30 ? 30 : 60;
+      };
+
+      window.setInteractiveSettings = (theme, newDensity) => {
+        applySettings(theme, newDensity);
+      };
+
+      computeGrid();
+      if (IS_PREVIEW) {
+        bodyX = width * 0.45;
+        bodyY = height * 0.54;
+        bodyAngle = -0.32;
+        combatBlend = 0.65;
+        targetMouseX = 0.72;
+        targetMouseY = 0.34;
+        buildLegs();
+        spawnSpiderwebCrack(width * 0.72, height * 0.34);
+        if (cracks.length > 0) {
+          cracks[0].age = 0.35;
+        }
+      }
+      rafId = requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASCII Sakura &amp; Volcano — WellPaper</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #04060C;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <script>
+    (() => {
+      const canvas = document.getElementById('c');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      const PETAL_CHARS = "*~',.o";
+      const BLOSSOM_CHARS = '@*%o#+';
+      const GRASS_CHARS = '/\\~,';
+      const SMOKE_CHARS = '~sS.';
+      const LAVA_SPARK_CHARS = '@*#o+·';
+
+      // 16 precomputed color buckets (minimal ctx.fillStyle changes)
+      const BUCKETS = 16;
+      const B_STAR = 0;
+      const B_GRASS = 1;
+      const B_BARK_DARK = 2;
+      const B_BARK_LIT = 3;
+      const B_SAK_CRIMSON = 4;
+      const B_SAK_PINK = 5;
+      const B_SAK_SOFT = 6;
+      const B_SAK_WHITE = 7;
+      const B_VOLC_DARK = 8;
+      const B_VOLC_MID = 9;
+      const B_SNOW = 10;
+      const B_LAKE_DEEP = 11;
+      const B_LAKE_CYAN = 12;
+      const B_SMOKE = 13;
+      const B_LAVA_ORANGE = 14;
+      const B_LAVA_HOT = 15;
+
+      const THEMES = {
+        // Signature multi-color Japanese night (default)
+        white: {
+          bg: '#04060C',
+          star: '#BFD4FF',
+          grass: '#2AB8A8',
+          barkDark: '#7C4838',
+          barkLit: '#E59F62',
+          sakCrimson: '#C2256E',
+          sakPink: '#F472B6',
+          sakSoft: '#FFB8DC',
+          sakWhite: '#FFF7FC',
+          volcDark: '#132456',
+          volcMid: '#244A9A',
+          snow: '#DCEEFF',
+          lakeDeep: '#0D2658',
+          lakeCyan: '#38B8F8',
+          smoke: 'rgba(164, 192, 232, 0.36)',
+          smokeLit: 'rgba(255, 166, 92, 0.62)',
+          lavaRed: '#E12D39',
+          lavaOrange: '#FF6B1A',
+          lavaHot: '#FFF5B8',
+          sakHalo: 'rgba(244, 114, 182, 0.16)',
+          lakeHalo: 'rgba(42, 162, 255, 0.18)',
+          volcColdHalo: 'rgba(56, 152, 255, 0.13)',
+          eruptHalo: 'rgba(255, 152, 42, 0.44)',
+          hoverHalo: 'rgba(255, 244, 252, 0.22)'
+        },
+        // Blood Moon
+        red: {
+          bg: '#080306',
+          star: '#FFD6DE',
+          grass: '#7A3844',
+          barkDark: '#5E2C30',
+          barkLit: '#E07A62',
+          sakCrimson: '#96122A',
+          sakPink: '#EE3355',
+          sakSoft: '#FFA4B6',
+          sakWhite: '#FFF2F4',
+          volcDark: '#30101E',
+          volcMid: '#681E38',
+          snow: '#F2C6CE',
+          lakeDeep: '#2A0D1C',
+          lakeCyan: '#B83A5E',
+          smoke: 'rgba(178, 128, 142, 0.36)',
+          smokeLit: 'rgba(255, 196, 78, 0.62)',
+          lavaRed: '#D9480F',
+          lavaOrange: '#F59F00',
+          lavaHot: '#FFF6C8',
+          sakHalo: 'rgba(238, 51, 85, 0.16)',
+          lakeHalo: 'rgba(184, 58, 94, 0.18)',
+          volcColdHalo: 'rgba(172, 54, 96, 0.13)',
+          eruptHalo: 'rgba(255, 188, 56, 0.44)',
+          hoverHalo: 'rgba(255, 238, 242, 0.22)'
+        },
+        // Cyber Night
+        cyan: {
+          bg: '#03060E',
+          star: '#C2F4FF',
+          grass: '#1AB8C8',
+          barkDark: '#3E4C6E',
+          barkLit: '#86B8E8',
+          sakCrimson: '#0284C7',
+          sakPink: '#E855B8',
+          sakSoft: '#B8EEFF',
+          sakWhite: '#F4FDFF',
+          volcDark: '#0D2548',
+          volcMid: '#18548E',
+          snow: '#D0FAFF',
+          lakeDeep: '#09244A',
+          lakeCyan: '#00E5FF',
+          smoke: 'rgba(140, 206, 236, 0.36)',
+          smokeLit: 'rgba(208, 112, 255, 0.62)',
+          lavaRed: '#9333EA',
+          lavaOrange: '#E879F9',
+          lavaHot: '#FFF0FF',
+          sakHalo: 'rgba(56, 189, 248, 0.16)',
+          lakeHalo: 'rgba(0, 212, 255, 0.20)',
+          volcColdHalo: 'rgba(0, 198, 255, 0.14)',
+          eruptHalo: 'rgba(220, 88, 255, 0.44)',
+          hoverHalo: 'rgba(232, 252, 255, 0.22)'
+        },
+        // Neon Forest
+        matrix: {
+          bg: '#020806',
+          star: '#C8FFE2',
+          grass: '#22C55E',
+          barkDark: '#2E4C3E',
+          barkLit: '#68B884',
+          sakCrimson: '#0A8A58',
+          sakPink: '#34D399',
+          sakSoft: '#A7F3D0',
+          sakWhite: '#F2FFF9',
+          volcDark: '#0A2C20',
+          volcMid: '#166044',
+          snow: '#C4FFE4',
+          lakeDeep: '#06261C',
+          lakeCyan: '#10D898',
+          smoke: 'rgba(130, 208, 170, 0.36)',
+          smokeLit: 'rgba(182, 255, 76, 0.62)',
+          lavaRed: '#4EA818',
+          lavaOrange: '#A3E635',
+          lavaHot: '#FAFFE0',
+          sakHalo: 'rgba(52, 211, 153, 0.16)',
+          lakeHalo: 'rgba(16, 216, 152, 0.18)',
+          volcColdHalo: 'rgba(34, 197, 94, 0.13)',
+          eruptHalo: 'rgba(163, 230, 53, 0.44)',
+          hoverHalo: 'rgba(234, 255, 244, 0.22)'
+        }
+      };
+
+      const bucketChars = Array.from({ length: BUCKETS }, () => []);
+      const bucketX = Array.from({ length: BUCKETS }, () => []);
+      const bucketY = Array.from({ length: BUCKETS }, () => []);
+      const bucketLen = new Int32Array(BUCKETS);
+
+      let paused = false;
+      let maxFps = 60;
+      let rafId = null;
+      let lastFrameMs = 0;
+      let lastRenderMs = 0;
+
+      let width = 1;
+      let height = 1;
+      let dpr = 1;
+
+      const IS_PREVIEW = new URLSearchParams(window.location.search).get('preview') === '1';
+      let themeKey = 'white';
+      let density = IS_PREVIEW ? 52 : 50; // 0..100
+      let cols = 176;
+      let rows = 90;
+      let cellW = 11;
+      let cellH = 12;
+      let fontSize = 11;
+
+      // Continuous cursor tracking
+      let mouseX = -1;
+      let mouseY = -1;
+      let prevMouseX = -1;
+      let prevMouseY = -1;
+      let mouseVelX = 0;
+      let mouseVelY = 0;
+
+      // Precomputed geometry
+      let stars = [];
+      let hillCells = [];
+      let grassBlades = [];
+      let branchCells = [];
+      let blossoms = [];     // individual hover-reactive & shed/regrow flowers!
+      let volcanoCells = [];
+      let lavaRivers = [];
+      let lakeRows = [];     // bottom ~26% water & mist
+
+      let waterTopRow = 66;
+      let waterTopY = 800;
+      let craterX = 0;
+      let craterY = 0;
+      let peakCol = 0;
+      let peakRow = 0;
+      let canopyCenterX = 0;
+      let canopyCenterY = 0;
+
+      // Interactive states
+      let gustStrength = 0;
+      let shedTimer = 0;         // >0 keeps bare lit branches visible before regrow
+      let eruptRemaining = 0;    // 6.0s eruption countdown
+      let eruptIntensity = 0;
+      let lavaFlowDist = 0;
+      let craterFlash = 0;
+
+      // Dynamic particles
+      const petals = [];
+      const smoke = [];
+      const sparks = [];
+      let petalAccum = 0;
+      let smokeAccum = 0;
+      let sparkAccum = 0;
+
+      function seededRng(seed) {
+        let s = seed | 0;
+        return () => {
+          s = (s * 1664525 + 1013904223) | 0;
+          return ((s >>> 0) / 4294967296);
+        };
+      }
+
+      function densityToCols(w, d) {
+        const clamped = Math.max(0, Math.min(100, Number(d) || 0));
+        // On 1920px: d=0 -> ~124, d=50 -> ~176, d=100 -> ~236
+        const baseAt1080 = 124 + (clamped / 100) * 112;
+        const scale = Math.max(0.66, Math.min(1.5, w / 1920));
+        return Math.max(98, Math.min(260, Math.round(baseAt1080 * scale)));
+      }
+
+      function pushBucket(b, ch, x, y) {
+        const i = bucketLen[b];
+        bucketChars[b][i] = ch;
+        bucketX[b][i] = x;
+        bucketY[b][i] = y;
+        bucketLen[b] = i + 1;
+      }
+
+      function buildScene() {
+        const rng = seededRng(20261232);
+        stars = [];
+        hillCells = [];
+        grassBlades = [];
+        branchCells = [];
+        blossoms = [];
+        volcanoCells = [];
+        lavaRivers = [];
+        lakeRows = [];
+
+        // Bottom ~26% filled with luminous blue misty lake
+        waterTopRow = Math.round(rows * 0.74);
+        waterTopY = waterTopRow * cellH;
+
+        // 1. Rare twinkling stars in the upper night sky
+        const starCount = Math.max(36, Math.round(cols * 0.36));
+        for (let i = 0; i < starCount; i++) {
+          stars.push({
+            c: Math.floor(rng() * cols),
+            r: Math.floor(rng() * (waterTopRow * 0.78)),
+            ch: rng() > 0.84 ? '+' : (rng() > 0.56 ? '*' : '.'),
+            phase: rng() * Math.PI * 2,
+            speed: 0.7 + rng() * 1.5
+          });
+        }
+
+        // 2. Bottom-left gentle hillock with teal-green grass blades
+        const hillMaxC = Math.round(cols * 0.31);
+        const hillBaseRow = Math.round(rows * 0.84);
+        const rootCol = Math.round(cols * 0.115);
+        const rootRow = Math.round(rows * 0.77);
+
+        for (let c = 0; c <= hillMaxC; c++) {
+          const u = c / hillMaxC; // 0 (left edge) -> 1 (slopes into lake)
+          const hCurve = Math.pow(Math.max(0, 1.0 - u), 1.45) * (rows * 0.105);
+          const topR = Math.round(hillBaseRow - hCurve);
+
+          for (let r = topR; r <= Math.min(rows - 1, topR + 3); r++) {
+            hillCells.push({
+              c, r,
+              ch: r === topR ? (rng() > 0.5 ? '~' : '-') : '.',
+              b: r === topR ? B_GRASS : B_LAKE_DEEP
+            });
+          }
+
+          if (rng() > 0.42) {
+            grassBlades.push({
+              c,
+              r: topR - 1,
+              ch: GRASS_CHARS[Math.floor(rng() * GRASS_CHARS.length)],
+              phase: rng() * Math.PI * 2
+            });
+          }
+        }
+
+        // 3. Curved Fractal Bonsai Sakura Tree with clearly visible warm-lit branches
+        const barkSet = new Set();
+        const twigClusters = []; // endpoints & upper bends where distinct fluffy blossom clusters anchor
+
+        function paintBranch(x0, y0, x1, y1, radius, heightRoot) {
+          const dist = Math.hypot(x1 - x0, y1 - y0);
+          const steps = Math.max(2, Math.ceil(dist * 1.8));
+          const dx = x1 - x0;
+          const dy = y1 - y0;
+          let dirChar;
+          if (Math.abs(dx) > Math.abs(dy) * 1.8) dirChar = '=';
+          else if (Math.abs(dy) > Math.abs(dx) * 1.8) dirChar = '|';
+          else dirChar = (dx * dy) >= 0 ? '\\' : '/';
+
+          for (let s = 0; s <= steps; s++) {
+            const u = s / steps;
+            const cc = x0 + dx * u;
+            const rr = y0 + dy * u;
+            const rad = radius * (1.0 - u * 0.22);
+            const rInt = Math.ceil(rad);
+
+            for (let oc = -rInt; oc <= rInt; oc++) {
+              const ic = Math.round(cc + oc);
+              const ir = Math.round(rr);
+              if (ic < 0 || ic >= cols || ir < 1 || ir >= rows) continue;
+              const key = ir * 1000 + ic;
+              if (barkSet.has(key)) continue;
+              barkSet.add(key);
+
+              // Right/upper edge gets warm amber-gold/rosy light; core/left stays copper-brown
+              const isLitEdge = (oc >= rInt - 1) || (rad < 1.0 && rng() > 0.35);
+              const glyphs = rad >= 1.5 ? ['#', '%', '@', '='] : [dirChar, '#', '%'];
+              branchCells.push({
+                c: ic,
+                r: ir,
+                ch: glyphs[Math.floor(rng() * glyphs.length)],
+                bucket: isLitEdge ? B_BARK_LIT : B_BARK_DARK,
+                heightNorm: Math.max(0, Math.min(1, (rootRow - ir) / (rows * 0.56)))
+              });
+            }
+          }
+        }
+
+        function growTwig(c, r, angle, len, rad, depth) {
+          const bend = (rng() - 0.5) * 0.32;
+          const midA = angle + bend;
+          const midC = c + Math.cos(midA) * len * 0.52;
+          const midR = r + Math.sin(midA) * len * 0.42;
+          const endA = midA + (depth <= 1 ? (angle > -1.3 ? 0.16 : -0.10) : (rng() - 0.5) * 0.42);
+          const endC = midC + Math.cos(endA) * len * 0.52;
+          const endR = midR + Math.sin(endA) * len * 0.42;
+
+          paintBranch(c, r, midC, midR, rad, rootRow);
+          paintBranch(midC, midR, endC, endR, rad * 0.78, rootRow);
+
+          // Place blossom clusters ONLY on outer twigs/bends so dark sky gaps reveal the branch silhouette
+          if (depth >= 2) {
+            twigClusters.push({ c: endC, r: endR, size: 1.05 + rng() * 0.55 });
+            if (rng() > 0.38) {
+              twigClusters.push({ c: midC, r: midR - 0.6, size: 0.78 + rng() * 0.35 });
+            }
+          } else if (depth === 1 && rng() > 0.45) {
+            twigClusters.push({ c: endC, r: endR - 0.5, size: 0.82 + rng() * 0.35 });
+          }
+
+          if (depth >= 3 || rad < 0.35) return;
+
+          const forks = depth === 0 ? 2 : (rng() > 0.32 ? 2 : 1);
+          for (let f = 0; f < forks; f++) {
+            const spread = depth === 0 ? (f === 0 ? -0.45 : 0.36) : ((f === 0 ? -1 : 1) * (0.34 + rng() * 0.32));
+            growTwig(endC, endR, endA + spread, len * (0.70 + rng() * 0.12), rad * 0.64, depth + 1);
+          }
+        }
+
+        // Main leaning bonsai trunk curving dramatically toward the center-right
+        const tA = { c: rootCol + cols * 0.042, r: rootRow - rows * 0.15 };
+        const tB = { c: rootCol + cols * 0.095, r: rootRow - rows * 0.27 };
+        const tC = { c: rootCol + cols * 0.112, r: rootRow - rows * 0.37 };
+        paintBranch(rootCol, rootRow + 1, tA.c, tA.r, 2.8, rootRow);
+        paintBranch(tA.c, tA.r, tB.c, tB.r, 2.1, rootRow);
+        paintBranch(tB.c, tB.r, tC.c, tC.r, 1.5, rootRow);
+
+        // Exposed roots curving over hillock
+        paintBranch(rootCol - 1, rootRow, rootCol - 7, rootRow + 2, 0.9, rootRow);
+        paintBranch(rootCol + 2, rootRow, rootCol + 8, rootRow + 2, 0.9, rootRow);
+
+        // 5 distinct sweeping primary boughs radiating across the left half of the screen
+        growTwig(tC.c, tC.r, -0.30, cols * 0.115, 1.25, 0);   // sweeping long right bough over lake
+        growTwig(tB.c, tB.r, -0.82, cols * 0.105, 1.15, 0);   // upper-right crown arch
+        growTwig(tC.c, tC.r, -1.62, cols * 0.098, 1.05, 0);   // tall center crown
+        growTwig(tB.c, tB.r, -2.28, cols * 0.102, 1.05, 0);   // upper-left arching bough
+        growTwig(tA.c, tA.r, -2.62, cols * 0.088, 0.95, 0);   // low dramatic left bonsai bough
+
+        // Populate distinct fluffy blossom clusters anchored to twigs
+        const blossomSet = new Set();
+        let sumBx = 0;
+        let sumBy = 0;
+        for (let i = 0; i < twigClusters.length; i++) {
+          const tc = twigClusters[i];
+          const rx = Math.max(2.6, cols * 0.029 * tc.size);
+          const ry = Math.max(2.2, rows * 0.044 * tc.size);
+          const minC = Math.max(1, Math.floor(tc.c - rx));
+          const maxC = Math.min(cols - 2, Math.ceil(tc.c + rx));
+          const minR = Math.max(1, Math.floor(tc.r - ry));
+          const maxR = Math.min(waterTopRow - 2, Math.ceil(tc.r + ry));
+
+          for (let r = minR; r <= maxR; r++) {
+            const ny = (r - tc.r) / ry;
+            for (let c = minC; c <= maxC; c++) {
+              const nx = (c - tc.c) / rx;
+              const d2 = nx * nx + ny * ny;
+              if (d2 > 0.72 + rng() * 0.34) continue;
+              const key = r * 1000 + c;
+              if (blossomSet.has(key)) continue;
+              // Keep branches visible through the blossoms!
+              if (barkSet.has(key) && rng() > 0.25) continue;
+              if (d2 > 0.48 && rng() > 0.68) continue;
+              blossomSet.add(key);
+
+              const shade = 0.55 - ny * 0.42 + (rng() - 0.5) * 0.32;
+              const baseBucket = shade > 0.68 ? B_SAK_SOFT : (shade > 0.34 ? B_SAK_PINK : B_SAK_CRIMSON);
+              blossoms.push({
+                c, r,
+                ch: BLOSSOM_CHARS[Math.floor(rng() * BLOSSOM_CHARS.length)],
+                baseBucket,
+                heightNorm: Math.max(0, Math.min(1, (rootRow - r) / (rows * 0.58))),
+                phase: rng() * Math.PI * 2,
+                hoverWhite: 0,     // smoothly transitions 0 -> 1 on cursor hover, back over ~1.0s
+                rustleX: 0,
+                rustleY: 0,
+                visible: 1.0,      // 1 = full bloom, 0 = shed (regrows smoothly after click)
+                regrowDelay: 0.4 + rng() * 2.2
+              });
+              sumBx += (c + 0.5) * cellW;
+              sumBy += (r + 0.5) * cellH;
+            }
+          }
+        }
+
+        canopyCenterX = blossoms.length > 0 ? sumBx / blossoms.length : width * 0.24;
+        canopyCenterY = blossoms.length > 0 ? sumBy / blossoms.length : height * 0.38;
+
+        // 4. Graceful Concave Mt. Fuji Volcano (Right Side, dissolving into the blue lake mist)
+        peakCol = Math.round(cols * 0.72);
+        peakRow = Math.round(rows * 0.26);
+        const craterHalfW = Math.max(4, Math.round(cols * 0.026));
+        craterX = (peakCol + 0.5) * cellW;
+        craterY = (peakRow + 0.5) * cellH;
+
+        const slopeRows = waterTopRow - peakRow;
+        const volcMap = new Map();
+
+        for (let r = peakRow; r <= waterTopRow; r++) {
+          const u = (r - peakRow) / Math.max(1, slopeRows); // 0 = crater, 1 = water mist
+          // Wide, graceful concave Fuji profile (never a sharp triangle!)
+          const halfW = craterHalfW + Math.pow(u, 1.65) * (cols * 0.32);
+          const minC = Math.max(Math.round(cols * 0.28), Math.floor(peakCol - halfW));
+          const maxC = Math.min(cols - 1, Math.ceil(peakCol + halfW));
+
+          for (let c = minC; c <= maxC; c++) {
+            const nx = (c - peakCol) / Math.max(1, halfW); // -1..1
+            const absNx = Math.abs(nx);
+
+            // Fade base edges gracefully into the misty blue horizon
+            if (u > 0.78 && absNx > 0.65 && rng() > (1.0 - (u - 0.78) * 3.0)) continue;
+
+            // Cascading snowy ridges running down from crater rim
+            const ridgeA = Math.sin(nx * 14.0 + u * 2.5);
+            const ridgeB = Math.cos(nx * 27.0 - u * 1.8);
+            const snowEdge = 0.28 + ridgeA * 0.08 + ridgeB * 0.04;
+            const isSnow = u < snowEdge || (u < 0.44 && ridgeA > 0.62 && absNx < 0.72);
+
+            const lit = (nx < 0.12 ? 0.66 : 0.26) + (ridgeA * 0.5 + 0.5) * 0.28 - absNx * 0.12;
+
+            let ch;
+            let bucket;
+            if (r === peakRow) {
+              ch = absNx < 0.6 ? '=' : '_';
+              bucket = B_SNOW;
+            } else if (isSnow) {
+              ch = lit > 0.48 ? (rng() > 0.42 ? '@' : '#') : (rng() > 0.5 ? '%' : '*');
+              bucket = lit > 0.30 ? B_SNOW : B_VOLC_MID;
+            } else {
+              if (lit > 0.54) ch = rng() > 0.5 ? '#' : '%';
+              else if (lit > 0.34) ch = rng() > 0.5 ? '=' : '+';
+              else ch = rng() > 0.5 ? ':' : '.';
+              bucket = lit > 0.42 ? B_VOLC_MID : B_VOLC_DARK;
+            }
+
+            const cellObj = { c, r, u, nx, ch, baseCh: ch, bucket, riverDist: 999 };
+            volcanoCells.push(cellObj);
+            volcMap.set(r * 1000 + c, cellObj);
+          }
+        }
+
+        // Precompute 4 curved lava stream paths down the slopes (ONLY shown during right-click eruption)
+        const starts = [-0.62, -0.18, 0.24, 0.66];
+        for (let ri = 0; ri < starts.length; ri++) {
+          let nx = starts[ri];
+          const path = [];
+          for (let r = peakRow; r <= waterTopRow; r++) {
+            const u = (r - peakRow) / Math.max(1, slopeRows);
+            const halfW = craterHalfW + Math.pow(u, 1.65) * (cols * 0.32);
+            nx += (rng() - 0.5) * 0.08 + starts[ri] * 0.008;
+            nx = Math.max(-0.84, Math.min(0.84, nx));
+            const c = Math.round(peakCol + nx * halfW);
+            path.push({ c, r, u });
+
+            for (let oc = -3; oc <= 3; oc++) {
+              const target = volcMap.get(r * 1000 + (c + oc));
+              if (target && Math.abs(oc) < target.riverDist) {
+                target.riverDist = Math.abs(oc);
+              }
+            }
+          }
+          lavaRivers.push(path);
+        }
+
+        // 5. Luminous blue misty lake & horizon rows (bottom ~26%)
+        const lakeGlyphs = '~-=:.';
+        for (let r = waterTopRow; r < rows; r++) {
+          const v = (r - waterTopRow) / Math.max(1, rows - waterTopRow); // 0 = horizon, 1 = bottom
+          for (let c = 0; c < cols; c++) {
+            // Leave hillock corner cleaner so grass reads sharply
+            if (c < hillMaxC * 0.72 && r > hillBaseRow - 4) continue;
+            const dPeak = Math.abs(c - peakCol) / (cols * 0.42);
+            const nearVolcBase = Math.max(0, 1.0 - dPeak) * Math.max(0, 1.0 - v * 1.4);
+            const densityProb = 0.36 + nearVolcBase * 0.42 + (1.0 - v) * 0.16;
+            if (rng() > densityProb) continue;
+
+            lakeRows.push({
+              c, r, v,
+              nxVolc: Math.abs(c - peakCol) / (cols * 0.30),
+              nxTree: Math.abs(c - (cols * 0.20)) / (cols * 0.24),
+              ch: lakeGlyphs[Math.floor(rng() * lakeGlyphs.length)],
+              phase: rng() * Math.PI * 2,
+              bright: nearVolcBase > 0.28 || rng() > 0.72
+            });
+          }
+        }
+      }
+
+      function computeGrid() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = Math.max(1, window.innerWidth);
+        height = Math.max(1, window.innerHeight);
+
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        cols = densityToCols(width, density);
+        cellW = width / cols;
+        rows = Math.max(46, Math.round(height / (cellW * 1.12)));
+        cellH = height / rows;
+        fontSize = Math.max(7, Math.round(Math.min(cellW * 1.44, cellH * 1.05)));
+
+        buildScene();
+
+        // Seed gentle ambient drifting petals
+        petals.length = 0;
+        for (let i = 0; i < 42; i++) {
+          petals.push({
+            x: Math.random() * width,
+            y: Math.random() * height * 0.85,
+            vx: 24 + Math.random() * 44,
+            vy: 14 + Math.random() * 26,
+            age: Math.random() * 6,
+            life: 9 + Math.random() * 8,
+            ch: PETAL_CHARS[Math.floor(Math.random() * PETAL_CHARS.length)],
+            white: Math.random() > 0.72,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      function applySettings(theme, newDensity) {
+        if (typeof theme === 'string' && Object.prototype.hasOwnProperty.call(THEMES, theme)) {
+          themeKey = theme;
+        }
+        if (newDensity !== undefined && newDensity !== null && !Number.isNaN(Number(newDensity))) {
+          const next = Math.max(0, Math.min(100, Math.round(Number(newDensity))));
+          if (next !== density) {
+            density = next;
+            computeGrid();
+          }
+        }
+      }
+
+      function spawnPetal(x, y, vx, vy, isWhite) {
+        if (petals.length >= 260) return;
+        petals.push({
+          x,
+          y,
+          vx,
+          vy,
+          age: 0,
+          life: 6.5 + Math.random() * 6.5,
+          ch: PETAL_CHARS[Math.floor(Math.random() * PETAL_CHARS.length)],
+          white: Boolean(isWhite),
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      function spawnSmoke(heavy) {
+        const cap = heavy ? 56 : 22;
+        if (smoke.length >= cap) return;
+        smoke.push({
+          x: craterX + (Math.random() - 0.5) * cellW * (heavy ? 8 : 3.2),
+          y: craterY - cellH * 0.4,
+          vx: (Math.random() - 0.45) * (heavy ? 52 : 20) + 10,
+          vy: -(heavy ? 62 + Math.random() * 58 : 22 + Math.random() * 22),
+          age: 0,
+          life: 4.2 + Math.random() * 2.4,
+          ch: SMOKE_CHARS[Math.floor(Math.random() * SMOKE_CHARS.length)],
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      function spawnLavaSpark(burst) {
+        if (sparks.length >= 220) return;
+        const speed = (burst ? 230 : 140) + Math.random() * (burst ? 290 : 210);
+        const angle = -Math.PI * 0.5 + (Math.random() - 0.5) * (burst ? 1.25 : 0.95);
+        sparks.push({
+          x: craterX + (Math.random() - 0.5) * cellW * 7,
+          y: craterY,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          age: 0,
+          life: 2.0 + Math.random() * 2.0,
+          ch: LAVA_SPARK_CHARS[Math.floor(Math.random() * LAVA_SPARK_CHARS.length)],
+          hot: Math.random() > 0.36
+        });
+      }
+
+      function triggerClick(nx, ny) {
+        if (nx >= 0.5) {
+          // Right half (Volcano) -> 6-second eruption!
+          eruptRemaining = 6.0;
+          craterFlash = 1.0;
+          lavaFlowDist = Math.max(lavaFlowDist, 0.08);
+          for (let i = 0; i < 64; i++) spawnLavaSpark(true);
+          for (let i = 0; i < 18; i++) spawnSmoke(true);
+        }
+      }
+
+      function handleIncomingMessage(raw) {
+        let msg = raw;
+        if (typeof msg === 'string') {
+          try {
+            msg = JSON.parse(msg);
+          } catch {
+            return;
+          }
+        }
+        if (!msg || typeof msg !== 'object') return;
+
+        if (msg.type === 'mouse') {
+          if (typeof msg.x === 'number' && !Number.isNaN(msg.x)) {
+            mouseX = Math.max(0, Math.min(1, msg.x)) * width;
+          }
+          if (typeof msg.y === 'number' && !Number.isNaN(msg.y)) {
+            mouseY = Math.max(0, Math.min(1, msg.y)) * height;
+          }
+          if (msg.clicked === true) {
+            triggerClick(mouseX / Math.max(1, width), mouseY / Math.max(1, height));
+          }
+        } else if (msg.type === 'settings') {
+          applySettings(msg.theme, msg.density);
+        }
+      }
+
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.addEventListener('message', (event) => {
+          handleIncomingMessage(event.data);
+        });
+      }
+
+      window.addEventListener('mousemove', (e) => {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+      }, { passive: true });
+
+      window.addEventListener('mousedown', (e) => {
+        if (e.button === 0 && width > 0 && height > 0) {
+          mouseX = e.clientX;
+          mouseY = e.clientY;
+          triggerClick(mouseX / width, mouseY / height);
+        }
+      }, { passive: true });
+
+      window.addEventListener('resize', computeGrid, { passive: true });
+
+      function render(nowMs) {
+        if (paused) {
+          rafId = null;
+          return;
+        }
+
+        // Fixed ~33 FPS target
+        const targetFps = Math.min(33, maxFps);
+        const minInterval = 1000 / targetFps;
+        if (lastRenderMs && (nowMs - lastRenderMs) < (minInterval - 1.5)) {
+          rafId = requestAnimationFrame(render);
+          return;
+        }
+
+        const dt = lastFrameMs ? Math.min(0.055, Math.max(0.001, (nowMs - lastFrameMs) / 1000)) : 0.03;
+        lastFrameMs = nowMs;
+        lastRenderMs = nowMs;
+        const t = nowMs * 0.001;
+
+        const th = THEMES[themeKey] || THEMES.white;
+
+        // Cursor velocity
+        if (prevMouseX < 0) {
+          prevMouseX = mouseX;
+          prevMouseY = mouseY;
+        }
+        mouseVelX = (mouseX - prevMouseX) / Math.max(0.016, dt);
+        mouseVelY = (mouseY - prevMouseY) / Math.max(0.016, dt);
+        prevMouseX = mouseX;
+        prevMouseY = mouseY;
+        const cursorSpeed = Math.hypot(mouseVelX, mouseVelY);
+
+        // Update timers
+        gustStrength = Math.max(0, gustStrength - dt * 0.55);
+        shedTimer = Math.max(0, shedTimer - dt);
+
+        if (eruptRemaining > 0) {
+          eruptRemaining = Math.max(0, eruptRemaining - dt);
+          eruptIntensity += (1.0 - eruptIntensity) * (1 - Math.exp(-dt * 4.8));
+          lavaFlowDist = Math.min(1.0, lavaFlowDist + dt * 0.44);
+        } else {
+          eruptIntensity = Math.max(0, eruptIntensity - dt * 0.36);
+          lavaFlowDist = Math.max(0, lavaFlowDist - dt * 0.16);
+        }
+        craterFlash = Math.max(0, craterFlash - dt * 2.1);
+
+        // Ambient spawning
+        petalAccum += dt * 5.8;
+        while (petalAccum >= 1) {
+          petalAccum -= 1;
+          if (blossoms.length > 0 && petals.length < 75) {
+            const src = blossoms[Math.floor(Math.random() * blossoms.length)];
+            if (src.visible > 0.5) {
+              spawnPetal((src.c + 0.5) * cellW, (src.r + 0.5) * cellH, 32 + Math.random() * 44, 16 + Math.random() * 26, src.hoverWhite > 0.4);
+            }
+          }
+        }
+
+        smokeAccum += dt * (eruptIntensity > 0.1 ? 11.0 : 3.4);
+        while (smokeAccum >= 1) {
+          smokeAccum -= 1;
+          spawnSmoke(eruptIntensity > 0.2);
+        }
+
+        if (eruptRemaining > 0.35) {
+          sparkAccum += dt * (32.0 * eruptIntensity);
+          while (sparkAccum >= 1) {
+            sparkAccum -= 1;
+            spawnLavaSpark(false);
+          }
+        }
+
+        // ---- Background & Soft Moderate Glow Halos ----
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = th.bg;
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.globalCompositeOperation = 'lighter';
+
+        // Soft sakura canopy glow
+        const sgR = Math.min(width, height) * 0.36;
+        const sg = ctx.createRadialGradient(canopyCenterX, canopyCenterY, 0, canopyCenterX, canopyCenterY, sgR);
+        sg.addColorStop(0, th.sakHalo);
+        sg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(canopyCenterX, canopyCenterY, sgR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Luminous blue misty lake glow beneath Mt. Fuji
+        const lgR = width * 0.44;
+        const lg = ctx.createRadialGradient(craterX, waterTopY + cellH * 2, 0, craterX, waterTopY + cellH * 2, lgR);
+        lg.addColorStop(0, eruptIntensity > 0.18 ? th.eruptHalo : th.lakeHalo);
+        lg.addColorStop(0.55, th.lakeHalo);
+        lg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = eruptIntensity > 0.18 ? (0.45 + eruptIntensity * 0.38) : 0.72;
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(craterX, waterTopY + cellH * 2, lgR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cold blue summit glow when calm, fiery bloom when erupting
+        const cgR = Math.min(width, height) * (0.19 + eruptIntensity * 0.24 + craterFlash * 0.14);
+        const cg = ctx.createRadialGradient(craterX, craterY, 0, craterX, craterY, cgR);
+        cg.addColorStop(0, eruptIntensity > 0.05 ? th.eruptHalo : th.volcColdHalo);
+        cg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = eruptIntensity > 0.05 ? Math.min(1.0, eruptIntensity * 0.92 + craterFlash * 0.75) : 0.65;
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(craterX, craterY, cgR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle pearlescent halo around hover cursor when over canopy
+        if (mouseX >= 0 && mouseX < width * 0.52 && mouseY < waterTopY) {
+          const hr = 120;
+          const hg = ctx.createRadialGradient(mouseX, mouseY, 0, mouseX, mouseY, hr);
+          hg.addColorStop(0, th.hoverHalo);
+          hg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = 0.62;
+          ctx.fillStyle = hg;
+          ctx.beginPath();
+          ctx.arc(mouseX, mouseY, hr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.globalAlpha = 1.0;
+        ctx.globalCompositeOperation = 'source-over';
+
+        // Reset 16 color buckets
+        for (let b = 0; b < BUCKETS; b++) bucketLen[b] = 0;
+
+        // 1. Stars
+        for (let i = 0; i < stars.length; i++) {
+          const st = stars[i];
+          if (Math.sin(t * st.speed + st.phase) > -0.15) {
+            pushBucket(B_STAR, st.ch, (st.c + 0.5) * cellW, (st.r + 0.5) * cellH);
+          }
+        }
+
+        // 2. Concave Mt. Fuji volcano (calm cold blue/snow; orange lava ONLY during eruption)
+        for (let i = 0; i < volcanoCells.length; i++) {
+          const vc = volcanoCells[i];
+          let bucket = vc.bucket;
+          let ch = vc.baseCh;
+
+          if (eruptIntensity > 0.04 && lavaFlowDist > 0.02 && vc.u <= lavaFlowDist) {
+            if (vc.riverDist === 0) {
+              bucket = eruptIntensity > 0.42 ? B_LAVA_HOT : B_LAVA_ORANGE;
+              ch = ((vc.r + Math.floor(t * 10)) % 2 === 0) ? '@' : '#';
+            } else if (vc.riverDist === 1 && eruptIntensity > 0.12) {
+              bucket = B_LAVA_ORANGE;
+              ch = '%';
+            } else if (vc.riverDist <= 3 && eruptIntensity > 0.30 && vc.bucket !== B_SNOW) {
+              bucket = B_LAVA_ORANGE;
+            }
+          }
+
+          if (eruptIntensity > 0.25 && vc.u < 0.09 && Math.abs(vc.nx) < 0.72) {
+            bucket = Math.random() > 0.4 ? B_LAVA_HOT : B_LAVA_ORANGE;
+          }
+
+          pushBucket(bucket, ch, (vc.c + 0.5) * cellW, (vc.r + 0.5) * cellH);
+        }
+
+        // 3. Luminous blue misty lake & reflections (bottom ~26%)
+        for (let i = 0; i < lakeRows.length; i++) {
+          const lk = lakeRows[i];
+          const shimmer = Math.sin(t * 1.6 + lk.phase + lk.c * 0.12);
+          const waveShift = Math.sin(t * 0.9 + lk.r * 0.7) * cellW * 0.35;
+          const x = (lk.c + 0.5) * cellW + waveShift;
+          const y = (lk.r + 0.5) * cellH;
+
+          let b = (lk.bright || shimmer > 0.45) ? B_LAKE_CYAN : B_LAKE_DEEP;
+
+          // Lava reflection flickering on the lake during eruption
+          if (eruptIntensity > 0.12 && lk.nxVolc < 0.85 && shimmer > -0.15) {
+            if (shimmer > 0.52 && lk.v < 0.65) b = B_LAVA_HOT;
+            else if (shimmer > 0.05) b = B_LAVA_ORANGE;
+          } else if (lk.nxTree < 0.65 && shimmer > 0.55 && lk.v < 0.55) {
+            // Soft pink blossom reflection under the sakura tree
+            b = B_SAK_PINK;
+          }
+
+          pushBucket(b, shimmer > 0.65 ? '=' : lk.ch, x, y);
+        }
+
+        // 4. Bottom-left hillock & swaying teal-green grass
+        for (let i = 0; i < hillCells.length; i++) {
+          const hc = hillCells[i];
+          pushBucket(hc.b, hc.ch, (hc.c + 0.5) * cellW, (hc.r + 0.5) * cellH);
+        }
+        for (let i = 0; i < grassBlades.length; i++) {
+          const gb = grassBlades[i];
+          const sway = Math.sin(t * 1.8 + gb.phase) * cellW * (0.4 + gustStrength * 1.1);
+          pushBucket(B_GRASS, gb.ch, (gb.c + 0.5) * cellW + sway, (gb.r + 0.5) * cellH);
+        }
+
+        // 5. Sakura trunk & visible amber-gold/copper lit branches
+        const baseSway = Math.sin(t * 1.15) * cellW * 0.45;
+        const gustSway = Math.sin(t * 6.2) * gustStrength * cellW * 2.2 + gustStrength * cellW * 1.4;
+
+        for (let i = 0; i < branchCells.length; i++) {
+          const bc = branchCells[i];
+          const sway = (baseSway + gustSway) * bc.heightNorm * bc.heightNorm;
+          pushBucket(bc.bucket, bc.ch, (bc.c + 0.5) * cellW + sway, (bc.r + 0.5) * cellH);
+        }
+
+        // 6. Hover-reactive Sakura blossoms (turn pearlescent white on hover without clicking!)
+        const hoverR = 128;
+        const hoverR2 = hoverR * hoverR;
+
+        for (let i = 0; i < blossoms.length; i++) {
+          const bl = blossoms[i];
+
+          // Regrow smoothly after shed timer expires
+          if (bl.visible < 1.0) {
+            if (bl.regrowDelay > 0) {
+              bl.regrowDelay -= dt;
+            } else {
+              bl.visible = Math.min(1.0, bl.visible + dt * 0.85);
+            }
+          }
+
+          if (bl.visible <= 0.15) continue;
+
+          const sway = (baseSway + gustSway) * bl.heightNorm * bl.heightNorm;
+          const bx = (bl.c + 0.5) * cellW + sway;
+          const by = (bl.r + 0.5) * cellH;
+
+          // Hover distance check (NO click needed)
+          if (mouseX >= 0 && mouseY >= 0) {
+            const dx = bx - mouseX;
+            const dy = by - mouseY;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < hoverR2) {
+              const d = Math.sqrt(d2);
+              const f = 1.0 - d / hoverR;
+              // Smoothly whiten under cursor
+              bl.hoverWhite = Math.min(1.0, bl.hoverWhite + dt * (5.5 + f * 4.5));
+              // Softly rustle/part away from cursor
+              const pushAmt = f * (3.5 + Math.min(10, cursorSpeed * 0.015));
+              const nx = d > 1 ? dx / d : 0;
+              const ny = d > 1 ? dy / d : 0;
+              bl.rustleX += (nx * pushAmt - bl.rustleX) * 0.32;
+              bl.rustleY += (ny * pushAmt - bl.rustleY) * 0.32;
+
+              // Gently shed a few whitened petals while moving cursor over canopy
+              if (cursorSpeed > 45 && petals.length < 150 && Math.random() < dt * 0.75 * f) {
+                spawnPetal(bx, by, 38 + mouseVelX * 0.18 + (Math.random() - 0.5) * 40, 14 + Math.random() * 28, true);
+              }
+            } else {
+              // Smoothly fade back to pink over ~1.0s
+              bl.hoverWhite = Math.max(0, bl.hoverWhite - dt * 1.05);
+              bl.rustleX *= 0.86;
+              bl.rustleY *= 0.86;
+            }
+          } else {
+            bl.hoverWhite = Math.max(0, bl.hoverWhite - dt * 1.05);
+            bl.rustleX *= 0.86;
+            bl.rustleY *= 0.86;
+          }
+
+          let bucket = bl.baseBucket;
+          let ch = bl.ch;
+          if (bl.hoverWhite > 0.55) {
+            bucket = B_SAK_WHITE;
+            if (Math.sin(t * 7.0 + bl.phase) > 0.45) ch = '*';
+          } else if (bl.hoverWhite > 0.22) {
+            bucket = B_SAK_SOFT;
+          }
+
+          pushBucket(bucket, ch, bx + bl.rustleX, by + bl.rustleY);
+        }
+
+        // 7. Rising volcano smoke (subtle normally, thick & warm-lit during eruption)
+        for (let i = smoke.length - 1; i >= 0; i--) {
+          const sm = smoke[i];
+          sm.age += dt;
+          if (sm.age >= sm.life) {
+            smoke.splice(i, 1);
+            continue;
+          }
+          sm.x += (sm.vx + Math.sin(t * 1.1 + sm.phase) * 14) * dt;
+          sm.y += sm.vy * dt;
+          pushBucket(B_SMOKE, sm.ch, sm.x, sm.y);
+        }
+
+        // 8. Drifting Sakura petals (reacts softly to cursor vortex)
+        for (let i = petals.length - 1; i >= 0; i--) {
+          const p = petals[i];
+          p.age += dt;
+          if (p.age >= p.life || p.x > width + 30 || p.y > height + 20) {
+            petals.splice(i, 1);
+            continue;
+          }
+          if (mouseX >= 0 && cursorSpeed > 25) {
+            const dx = p.x - mouseX;
+            const dy = p.y - mouseY;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < 190 * 190 && d2 > 4) {
+              const d = Math.sqrt(d2);
+              const f = (1.0 - d / 190) * Math.min(1.0, cursorSpeed / 600) * dt * 4.5;
+              p.vx += (-dy / d * 85 + mouseVelX * 0.35) * f;
+              p.vy += (dx / d * 85 + mouseVelY * 0.35) * f;
+            }
+          }
+          p.x += (p.vx + Math.sin(t * 2.5 + p.phase) * 22 + gustStrength * 95) * dt;
+          p.y += (p.vy + Math.cos(t * 1.9 + p.phase) * 10) * dt;
+          p.vx += (34 - p.vx) * dt * 0.32;
+          p.vy += (22 - p.vy) * dt * 0.32;
+
+          pushBucket(p.white ? B_SAK_WHITE : B_SAK_PINK, p.ch, p.x, p.y);
+        }
+
+        // 9. Eruption firework sparks & lava embers under gravity
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const sp = sparks[i];
+          sp.age += dt;
+          if (sp.age >= sp.life || sp.y > height + 20) {
+            sparks.splice(i, 1);
+            continue;
+          }
+          sp.vy += 260 * dt;
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+
+          const rem = 1.0 - sp.age / sp.life;
+          pushBucket((sp.hot && rem > 0.45) ? B_LAVA_HOT : B_LAVA_ORANGE, sp.ch, sp.x, sp.y);
+        }
+
+        // ---- Draw 16 color buckets (minimal ctx.fillStyle changes) ----
+        const styles = [
+          th.star,
+          th.grass,
+          th.barkDark,
+          th.barkLit,
+          th.sakCrimson,
+          th.sakPink,
+          th.sakSoft,
+          th.sakWhite,
+          th.volcDark,
+          th.volcMid,
+          th.snow,
+          th.lakeDeep,
+          th.lakeCyan,
+          eruptIntensity > 0.22 ? th.smokeLit : th.smoke,
+          th.lavaOrange,
+          th.lavaHot
+        ];
+
+        ctx.font = `600 ${fontSize}px Consolas, "Cascadia Mono", "Courier New", monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        for (let b = 0; b < BUCKETS; b++) {
+          const count = bucketLen[b];
+          if (count === 0) continue;
+
+          if (b === B_SAK_WHITE || b === B_LAVA_HOT || b === B_LAVA_ORANGE) {
+            ctx.shadowColor = b === B_SAK_WHITE ? th.sakWhite : th.lavaOrange;
+            ctx.shadowBlur = b === B_LAVA_HOT ? 7 : 5;
+          } else {
+            ctx.shadowBlur = 0;
+          }
+
+          ctx.fillStyle = styles[b];
+          const chars = bucketChars[b];
+          const xs = bucketX[b];
+          const ys = bucketY[b];
+          for (let i = 0; i < count; i++) {
+            ctx.fillText(chars[i], xs[i], ys[i]);
+          }
+        }
+        ctx.shadowBlur = 0;
+
+        rafId = requestAnimationFrame(render);
+      }
+
+      window.setPaused = (p) => {
+        paused = Boolean(p);
+        if (paused) {
+          if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+          lastFrameMs = 0;
+          lastRenderMs = 0;
+        } else if (rafId === null) {
+          rafId = requestAnimationFrame(render);
+        }
+      };
+
+      window.setMaxFps = (fps) => {
+        maxFps = Number(fps) <= 30 ? 30 : 60;
+      };
+
+      window.setInteractiveSettings = (theme, newDensity) => {
+        applySettings(theme, newDensity);
+      };
+
+      computeGrid();
+      if (IS_PREVIEW) {
+        mouseX = width * 0.24;
+        mouseY = height * 0.35;
+        prevMouseX = mouseX;
+        prevMouseY = mouseY;
+        for (let i = 0; i < 16; i++) {
+          spawnPetal(
+            width * (0.14 + Math.random() * 0.52),
+            height * (0.18 + Math.random() * 0.60),
+            34 + Math.random() * 38,
+            14 + Math.random() * 24,
+            Math.random() > 0.45
+          );
+        }
+      }
+      rafId = requestAnimationFrame(render);
+    })();
+  </script>
+</body>
+</html>

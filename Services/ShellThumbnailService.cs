@@ -153,7 +153,7 @@ namespace WellPaper.Services
             }
         }
 
-        private static BitmapSource? LoadImageFromFile(string path)
+        private static BitmapSource? LoadImageFromFile(string path, int decodeWidth = 360)
         {
             try
             {
@@ -161,6 +161,7 @@ namespace WellPaper.Services
                 bitmap.BeginInit();
                 bitmap.CacheOption = BitmapCacheOption.OnLoad;
                 bitmap.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
+                bitmap.DecodePixelWidth = decodeWidth;
                 bitmap.UriSource = new Uri(path, UriKind.Absolute);
                 bitmap.EndInit();
                 bitmap.Freeze();

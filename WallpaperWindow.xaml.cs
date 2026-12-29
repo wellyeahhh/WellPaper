@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -25,12 +26,26 @@ namespace WellPaper
         private readonly TaskCompletionSource<bool> _webViewReadyTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly SemaphoreSlim _stateSyncLock = new SemaphoreSlim(1, 1);
         private readonly DispatcherTimer _parallaxTimer;
+        private readonly MouseTrackerService _mouseTracker;
         private DrawingPoint _lastCursorPos = new DrawingPoint(int.MinValue, int.MinValue);
         private IntPtr _hwnd = IntPtr.Zero;
         private bool _isWebViewReady;
         private bool _isDetached;
         private WallpaperItem _currentWallpaper = AppStateService.CreateBuiltInAurora();
         private string? _mappedMediaFolder;
+
+        private string _interactiveTheme = "white";
+        private int _interactiveDensity = 50;
+        private bool _videoAsciiEnabled;
+        private string _videoAsciiColorMode = "original";
+        private int _videoAsciiDensity = 50;
+        private string _videoAsciiCharset = "classic";
+        private int _videoAsciiBgOpacity = 18;
+        private bool _videoAsciiCursorGlow = true;
+
+        private bool ShouldTrackMouseForCurrentWallpaper =>
+            _currentWallpaper.IsInteractive
+            || (_currentWallpaper.Kind == WallpaperKind.Video && _videoAsciiEnabled && _videoAsciiCursorGlow);
 
         private int _filterBrightness = 100;
         private int _filterContrast = 100;
@@ -71,6 +86,17 @@ namespace WellPaper
                 Interval = TimeSpan.FromMilliseconds(33)
             };
             _parallaxTimer.Tick += OnParallaxTimerTick;
+            _mouseTracker = new MouseTrackerService(
+                Dispatcher,
+                () => _hwnd,
+                json =>
+                {
+                    if (_isWebViewReady && !_isDetached && !IsSuspended && !IsEffectivelyPaused
+                        && ShouldTrackMouseForCurrentWallpaper && WallpaperWebView.CoreWebView2 != null)
+                    {
+                        WallpaperWebView.CoreWebView2.PostWebMessageAsJson(json);
+                    }
+                });
 
             SourceInitialized += OnSourceInitialized;
             Loaded += OnLoaded;
@@ -113,15 +139,15 @@ namespace WellPaper
             }
         }
 
-        private void UpdateParallaxTimerState()
+        private void UpdateInteractiveInputTimers()
         {
-            bool shouldRun = _isWebViewReady
+            bool canTrack = _isWebViewReady
                 && !_isDetached
                 && !IsSuspended
-                && !IsEffectivelyPaused
-                && _currentWallpaper.Kind == WallpaperKind.Photo;
+                && !IsEffectivelyPaused;
 
-            if (shouldRun)
+            bool shouldRunParallax = canTrack && _currentWallpaper.Kind == WallpaperKind.Photo;
+            if (shouldRunParallax)
             {
                 if (!_parallaxTimer.IsEnabled)
                 {
@@ -132,6 +158,16 @@ namespace WellPaper
             else if (_parallaxTimer.IsEnabled)
             {
                 _parallaxTimer.Stop();
+            }
+
+            bool shouldRunMouseTracker = canTrack && ShouldTrackMouseForCurrentWallpaper;
+            if (shouldRunMouseTracker)
+            {
+                _mouseTracker.Start();
+            }
+            else
+            {
+                _mouseTracker.Stop();
             }
         }
 
@@ -234,11 +270,13 @@ namespace WellPaper
             await ApplyFitModeAsync();
             await ApplyPlaybackSpeedAsync();
             await ApplyBuiltInFpsLimitAsync();
+            ApplyInteractiveSettings();
+            ApplyVideoAsciiSettings();
             await ApplyPhotoEffectAsync();
             await ApplyImageFiltersAsync();
             await ApplyVolumeStateAsync();
             await ApplyPauseStateAsync(IsEffectivelyPaused);
-            UpdateParallaxTimerState();
+            UpdateInteractiveInputTimers();
         }
 
         public async Task ApplyWallpaperAsync(WallpaperItem item)
@@ -281,16 +319,23 @@ namespace WellPaper
                 if (item.Kind == WallpaperKind.BuiltInHtml)
                 {
                     string assetFile = string.IsNullOrWhiteSpace(item.FilePath) ? "wallpaper.html" : item.FilePath;
-                    string assetPath = Path.Combine(AppContext.BaseDirectory, "Assets", assetFile);
+                    string assetPath = Path.Combine(
+                        AppContext.BaseDirectory,
+                        "Assets",
+                        assetFile.Replace('/', Path.DirectorySeparatorChar));
                     if (File.Exists(assetPath))
                     {
-                        core.Navigate($"https://{AssetsHost}/{Uri.EscapeDataString(assetFile)}");
+                        string relativeUrl = string.Join(
+                            "/",
+                            assetFile.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.EscapeDataString));
+                        core.Navigate($"https://{AssetsHost}/{relativeUrl}");
                     }
                     else
                     {
                         WallpaperWebView.NavigateToString(GetFallbackHtml());
                     }
 
+                    UpdateInteractiveInputTimers();
                     return;
                 }
 
@@ -339,7 +384,7 @@ namespace WellPaper
                     core.Navigate(url);
                 }
 
-                UpdateParallaxTimerState();
+                UpdateInteractiveInputTimers();
             }
             catch
             {
@@ -428,6 +473,86 @@ namespace WellPaper
             }
         }
 
+        public void SetInteractiveSettings(string theme, int density)
+        {
+            _interactiveTheme = theme is "white" or "matrix" or "cyan" or "red" ? theme : "white";
+            _interactiveDensity = Math.Clamp(density, 0, 100);
+
+            if (!IsSuspended)
+            {
+                ApplyInteractiveSettings();
+            }
+        }
+
+        private void ApplyInteractiveSettings()
+        {
+            if (!_isWebViewReady || _isDetached || IsSuspended || WallpaperWebView.CoreWebView2 == null)
+            {
+                return;
+            }
+
+            if (!_currentWallpaper.IsInteractive)
+            {
+                return;
+            }
+
+            try
+            {
+                string json = $"{{\"type\":\"settings\",\"theme\":\"{_interactiveTheme}\",\"density\":{_interactiveDensity}}}";
+                WallpaperWebView.CoreWebView2.PostWebMessageAsJson(json);
+            }
+            catch
+            {
+                // Ignore message errors while navigating or shutting down.
+            }
+        }
+
+        public void SetVideoAsciiSettings(bool enabled, string colorMode, int density, string charset, int bgOpacity, bool cursorGlow)
+        {
+            _videoAsciiEnabled = enabled;
+            _videoAsciiColorMode = colorMode is "original" or "matrix" or "red" or "cyan" or "bw" ? colorMode : "original";
+            _videoAsciiDensity = Math.Clamp(density, 0, 100);
+            if (charset == "terminal")
+            {
+                charset = "full";
+            }
+            _videoAsciiCharset = charset is "full" or "classic" or "minimal" or "blocks" ? charset : "classic";
+            _videoAsciiBgOpacity = Math.Clamp(bgOpacity, 0, 40);
+            _videoAsciiCursorGlow = cursorGlow;
+
+            if (!IsSuspended)
+            {
+                ApplyVideoAsciiSettings();
+            }
+
+            UpdateInteractiveInputTimers();
+        }
+
+        private void ApplyVideoAsciiSettings()
+        {
+            if (!_isWebViewReady || _isDetached || IsSuspended || WallpaperWebView.CoreWebView2 == null)
+            {
+                return;
+            }
+
+            if (_currentWallpaper.Kind != WallpaperKind.Video)
+            {
+                return;
+            }
+
+            try
+            {
+                string enabledJson = _videoAsciiEnabled ? "true" : "false";
+                string glowJson = _videoAsciiCursorGlow ? "true" : "false";
+                string json = $"{{\"type\":\"videoAscii\",\"enabled\":{enabledJson},\"colorMode\":\"{_videoAsciiColorMode}\",\"density\":{_videoAsciiDensity},\"charset\":\"{_videoAsciiCharset}\",\"bgOpacity\":{_videoAsciiBgOpacity},\"cursorGlow\":{glowJson}}}";
+                WallpaperWebView.CoreWebView2.PostWebMessageAsJson(json);
+            }
+            catch
+            {
+                // Ignore message errors while navigating or shutting down.
+            }
+        }
+
         public async Task SetPhotoEffectAsync(LivePhotoEffect effect)
         {
             PhotoEffect = effect;
@@ -478,6 +603,7 @@ namespace WellPaper
 
                             // WebView2 requires the host control to be hidden before TrySuspendAsync succeeds.
                             _parallaxTimer.Stop();
+                            _mouseTracker.Stop();
                             WallpaperWebView.Visibility = Visibility.Hidden;
                             bool suspended = await core.TrySuspendAsync();
                             IsSuspended = suspended || core.IsSuspended;
@@ -527,9 +653,12 @@ namespace WellPaper
             }
 
             await ApplyBuiltInFpsLimitAsync();
+            ApplyInteractiveSettings();
+            ApplyVideoAsciiSettings();
             await ApplyImageFiltersAsync();
             await ApplyVolumeStateAsync();
             await ApplyPauseStateAsync(IsEffectivelyPaused);
+            UpdateInteractiveInputTimers();
         }
 
         private async Task ApplyImageFiltersAsync()
@@ -759,6 +888,7 @@ namespace WellPaper
 
             _isDetached = true;
             _parallaxTimer.Stop();
+            _mouseTracker.Dispose();
             _webViewReadyTcs.TrySetResult(false);
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
 

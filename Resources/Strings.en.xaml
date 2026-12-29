@@ -1,0 +1,306 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- Brand & Navigation -->
+    <sys:String x:Key="Str_Brand_Subtitle">Live wallpapers</sys:String>
+    <sys:String x:Key="Str_Nav_Menu">MENU</sys:String>
+    <sys:String x:Key="Str_Nav_Library">Library</sys:String>
+    <sys:String x:Key="Str_Nav_Workshop">Workshop</sys:String>
+    <sys:String x:Key="Str_Nav_Settings">Settings</sys:String>
+    <sys:String x:Key="Str_Nav_Guide">Guide</sys:String>
+
+    <!-- Window buttons & Status -->
+    <sys:String x:Key="Str_Win_Minimize">Minimize</sys:String>
+    <sys:String x:Key="Str_Win_Maximize">Maximize</sys:String>
+    <sys:String x:Key="Str_Win_Restore">Restore</sys:String>
+    <sys:String x:Key="Str_Win_CloseToTray">Minimize to tray</sys:String>
+
+    <sys:String x:Key="Str_Status_Active">Active</sys:String>
+    <sys:String x:Key="Str_Status_Paused">Paused</sys:String>
+    <sys:String x:Key="Str_Status_Locked">Screen locked</sys:String>
+    <sys:String x:Key="Str_Status_GameRam">Game mode (RAM)</sys:String>
+    <sys:String x:Key="Str_Status_GamePause">Auto-pause (game)</sys:String>
+    <sys:String x:Key="Str_Status_Battery">Paused (battery)</sys:String>
+    <sys:String x:Key="Str_Status_LiveWallpapers">Live wallpapers</sys:String>
+
+    <sys:String x:Key="Str_Btn_Pause">Pause</sys:String>
+    <sys:String x:Key="Str_Btn_Resume">Resume</sys:String>
+    <sys:String x:Key="Str_Btn_Reset">Reset</sys:String>
+    <sys:String x:Key="Str_Btn_Cancel">Cancel</sys:String>
+    <sys:String x:Key="Str_Btn_Save">Save</sys:String>
+    <sys:String x:Key="Str_Btn_Close">Close</sys:String>
+    <sys:String x:Key="Str_Btn_Delete">Delete</sys:String>
+    <sys:String x:Key="Str_Mute_Off">Muted (click to unmute)</sys:String>
+    <sys:String x:Key="Str_Mute_OnFmt">Volume: {0}% (click to mute)</sys:String>
+    <sys:String x:Key="Str_Toast_Muted">Muted</sys:String>
+    <sys:String x:Key="Str_Toast_VolumeFmt">Volume: {0}%</sys:String>
+
+    <!-- Library -->
+    <sys:String x:Key="Str_Lib_Title">Library</sys:String>
+    <sys:String x:Key="Str_Lib_AddBtn">Add wallpaper</sys:String>
+    <sys:String x:Key="Str_Lib_SearchPlaceholder">Search by name...</sys:String>
+    <sys:String x:Key="Str_Lib_SubtitleFmt">{0} {1} • click a card or drop a file here</sys:String>
+    <sys:String x:Key="Str_Lib_SubtitleFilteredFmt">Showing {0} of {1} • click a card or drop a file here</sys:String>
+    <sys:String x:Key="Str_Lib_ItemOne">item</sys:String>
+    <sys:String x:Key="Str_Lib_ItemFew">items</sys:String>
+    <sys:String x:Key="Str_Lib_ItemMany">items</sys:String>
+
+    <sys:String x:Key="Str_Filter_All">All</sys:String>
+    <sys:String x:Key="Str_Filter_Favorites">Favorites</sys:String>
+    <sys:String x:Key="Str_Filter_Ascii">ASCII</sys:String>
+    <sys:String x:Key="Str_Filter_BuiltIn">Built-in</sys:String>
+    <sys:String x:Key="Str_Filter_Video">Video</sys:String>
+    <sys:String x:Key="Str_Filter_Photo">Photo</sys:String>
+
+    <sys:String x:Key="Str_Sec_Ascii">Interactive ASCII</sys:String>
+    <sys:String x:Key="Str_Sec_MyLive">My live wallpapers</sys:String>
+    <sys:String x:Key="Str_Sec_MyPhoto">My photos</sys:String>
+    <sys:String x:Key="Str_Sec_BuiltIn">Built-in live wallpapers</sys:String>
+
+    <sys:String x:Key="Str_Lib_EmptyTitle">Nothing found</sys:String>
+    <sys:String x:Key="Str_Lib_EmptySub">Try a different query or filter</sys:String>
+
+    <sys:String x:Key="Str_Card_Active">ACTIVE</sys:String>
+    <sys:String x:Key="Str_Card_FavAdd">Add to favorites</sys:String>
+    <sys:String x:Key="Str_Card_FavRemove">Remove from favorites</sys:String>
+    <sys:String x:Key="Str_Card_Rename">Rename</sys:String>
+    <sys:String x:Key="Str_Card_Delete">Delete wallpaper</sys:String>
+
+    <sys:String x:Key="Str_Badge_Interactive">INTERACTIVE</sys:String>
+    <sys:String x:Key="Str_Badge_BuiltIn">BUILT-IN</sys:String>
+    <sys:String x:Key="Str_Badge_Video">VIDEO</sys:String>
+    <sys:String x:Key="Str_Badge_Html">HTML</sys:String>
+    <sys:String x:Key="Str_Badge_Photo">PHOTO</sys:String>
+    <sys:String x:Key="Str_Badge_Default">WALLPAPER</sys:String>
+    <sys:String x:Key="Str_Sub_BuiltInAnim">Built-in animation</sys:String>
+    <sys:String x:Key="Str_Sub_LocalFile">Local file</sys:String>
+
+    <!-- Built-in descriptions -->
+    <sys:String x:Key="Str_Desc_Aurora">Smooth gradient and drifting particles</sys:String>
+    <sys:String x:Key="Str_Desc_AsciiEye">Interactive ASCII eye tracking the cursor</sys:String>
+    <sys:String x:Key="Str_Desc_AsciiScorpion">Interactive ASCII scorpion chasing the cursor</sys:String>
+    <sys:String x:Key="Str_Desc_AsciiButterfly">Interactive ASCII butterfly with color morph &amp; console</sys:String>
+    <sys:String x:Key="Str_Desc_AsciiSakuraVolcano">Japanese night: sakura vortex &amp; erupting volcano</sys:String>
+    <sys:String x:Key="Str_Desc_Matrix">Soft digital rain in Matrix style</sys:String>
+    <sys:String x:Key="Str_Desc_NeonWaves">Smooth flowing neon waves</sys:String>
+    <sys:String x:Key="Str_Desc_Starfield">Calm flight through deep space</sys:String>
+    <sys:String x:Key="Str_Desc_JustClock">Live clock and date on a dark canvas</sys:String>
+    <sys:String x:Key="Str_Desc_Synthwave">Retro grid and neon sunset</sys:String>
+    <sys:String x:Key="Str_Desc_RainyWindow">Raindrops running down dark glass</sys:String>
+    <sys:String x:Key="Str_Desc_Fireflies">Warm fireflies in night mist</sys:String>
+    <sys:String x:Key="Str_Desc_OceanBokeh">Soft blue bokeh lights</sys:String>
+    <sys:String x:Key="Str_Desc_GeometricMesh">Animated mesh of nodes and lines</sys:String>
+    <sys:String x:Key="Str_Desc_LavaLamp">Smooth glowing lava lamp blobs</sys:String>
+    <sys:String x:Key="Str_Desc_Snowfall">Peaceful snowfall with depth</sys:String>
+    <sys:String x:Key="Str_Desc_HexagonPulse">Futuristic pulsing hexagons</sys:String>
+    <sys:String x:Key="Str_Desc_SakuraPetals">Falling sakura petals at dusk</sys:String>
+    <sys:String x:Key="Str_Desc_SolarSystem">Minimalist solar system orbits</sys:String>
+
+    <!-- Interactive ASCII panel -->
+    <sys:String x:Key="Str_Ascii_TitleFmt">{0} — settings</sys:String>
+    <sys:String x:Key="Str_Ascii_TitleDefault">Interactive wallpaper — settings</sys:String>
+    <sys:String x:Key="Str_Ascii_ThemeWhite">White</sys:String>
+    <sys:String x:Key="Str_Ascii_ThemeMatrix">Matrix</sys:String>
+    <sys:String x:Key="Str_Ascii_ThemeCyan">Cyan</sys:String>
+    <sys:String x:Key="Str_Ascii_ThemeRed">Red</sys:String>
+    <sys:String x:Key="Str_Ascii_Density">Symbol density</sys:String>
+
+    <!-- Video ASCII panel -->
+    <sys:String x:Key="Str_VideoAscii_Title">ASCII mode for video</sys:String>
+    <sys:String x:Key="Str_VideoAscii_Sub">• real-time WebGL conversion</sys:String>
+    <sys:String x:Key="Str_VideoAscii_ColorOrig">Original</sys:String>
+    <sys:String x:Key="Str_VideoAscii_ColorMatrix">Matrix</sys:String>
+    <sys:String x:Key="Str_VideoAscii_ColorRed">Red</sys:String>
+    <sys:String x:Key="Str_VideoAscii_ColorCyan">Cyan</sys:String>
+    <sys:String x:Key="Str_VideoAscii_ColorBw">B&amp;W</sys:String>
+    <sys:String x:Key="Str_VideoAscii_Symbols">Charset</sys:String>
+    <sys:String x:Key="Str_VideoAscii_CsFull">Original 1.2</sys:String>
+    <sys:String x:Key="Str_VideoAscii_CsFullTip">Full 70-character ramp from v1.2</sys:String>
+    <sys:String x:Key="Str_VideoAscii_CsClassic">Classic</sys:String>
+    <sys:String x:Key="Str_VideoAscii_CsMinimal">Minimal</sys:String>
+    <sys:String x:Key="Str_VideoAscii_CsBlocks">Blocks</sys:String>
+    <sys:String x:Key="Str_VideoAscii_BgOpacity">Background blend</sys:String>
+    <sys:String x:Key="Str_VideoAscii_CursorGlow">Cursor glow</sys:String>
+    <sys:String x:Key="Str_VideoAscii_CursorGlowSub">soft color reveal around the mouse</sys:String>
+    <sys:String x:Key="Str_Toast_AsciiReset">ASCII settings reset</sys:String>
+
+    <!-- Workshop -->
+    <sys:String x:Key="Str_Ws_Title">Workshop</sys:String>
+    <sys:String x:Key="Str_Ws_SubtitleOnline">Online GitHub catalog loaded • one-click install</sys:String>
+    <sys:String x:Key="Str_Ws_SubtitleOffline">Built-in Workshop catalog (offline) • one-click install</sys:String>
+    <sys:String x:Key="Str_Ws_SubtitleDefault">Wallpaper catalog with one-click install</sys:String>
+    <sys:String x:Key="Str_Ws_SubtitleLoading">Loading catalog...</sys:String>
+    <sys:String x:Key="Str_Ws_SubtitleError">Failed to refresh catalog</sys:String>
+    <sys:String x:Key="Str_Ws_SuggestBtn">Submit wallpaper</sys:String>
+    <sys:String x:Key="Str_Ws_RefreshBtn">Refresh catalog</sys:String>
+    <sys:String x:Key="Str_Ws_Empty">No wallpapers in this category yet</sys:String>
+    <sys:String x:Key="Str_Ws_Download">Download</sys:String>
+    <sys:String x:Key="Str_Ws_Installed">Installed ✓</sys:String>
+    <sys:String x:Key="Str_Ws_DownloadingFmt">Downloading {0}%</sys:String>
+    <sys:String x:Key="Str_WsCat_All">All</sys:String>
+    <sys:String x:Key="Str_WsCat_Anime">Anime</sys:String>
+    <sys:String x:Key="Str_WsCat_Nature">Nature</sys:String>
+    <sys:String x:Key="Str_WsCat_Cyberpunk">Cyberpunk</sys:String>
+    <sys:String x:Key="Str_WsCat_Minimalism">Minimalism</sys:String>
+    <sys:String x:Key="Str_WsCat_Space">Space</sys:String>
+    <sys:String x:Key="Str_WsCat_Abstract">Abstract</sys:String>
+
+    <!-- Settings -->
+    <sys:String x:Key="Str_Set_Title">Settings</sys:String>
+    <sys:String x:Key="Str_Set_Subtitle">Control playback and WellPaper behavior</sys:String>
+    <sys:String x:Key="Str_Set_SecPlayback">Playback</sys:String>
+    <sys:String x:Key="Str_Set_VolTitle">Video volume</sys:String>
+    <sys:String x:Key="Str_Set_VolDesc">Videos are muted by default</sys:String>
+    <sys:String x:Key="Str_Set_VolMuted">0% (muted)</sys:String>
+    <sys:String x:Key="Str_Set_SpeedTitle">Video speed</sys:String>
+    <sys:String x:Key="Str_Set_SpeedDesc">Playback speed for video wallpapers (0.25× – 2.0×)</sys:String>
+    <sys:String x:Key="Str_Set_SpeedNormalFmt">{0}× (normal)</sys:String>
+    <sys:String x:Key="Str_Set_FitTitle">Fill mode</sys:String>
+    <sys:String x:Key="Str_Set_FitDesc">How video wallpapers scale to fit the screen</sys:String>
+    <sys:String x:Key="Str_Set_FitCover">Cover</sys:String>
+    <sys:String x:Key="Str_Set_FitContain">Contain</sys:String>
+    <sys:String x:Key="Str_Set_FitFill">Stretch</sys:String>
+    <sys:String x:Key="Str_Set_PhotoTitle">Live Photo</sys:String>
+    <sys:String x:Key="Str_Set_PhotoDesc">2.5D cursor parallax and atmospheric effects over images (.jpg, .png, .webp)</sys:String>
+    <sys:String x:Key="Str_Set_PhotoNone">None</sys:String>
+    <sys:String x:Key="Str_Set_PhotoParticles">Particles</sys:String>
+    <sys:String x:Key="Str_Set_PhotoSnow">Snow</sys:String>
+    <sys:String x:Key="Str_Set_PhotoRain">Rain</sys:String>
+    <sys:String x:Key="Str_Set_PhotoSparks">Sparks</sys:String>
+    <sys:String x:Key="Str_Set_AdjTitle">Image adjustments</sys:String>
+    <sys:String x:Key="Str_Set_AdjDesc">Applied in real time using CSS filters</sys:String>
+    <sys:String x:Key="Str_Set_Brightness">Brightness</sys:String>
+    <sys:String x:Key="Str_Set_Contrast">Contrast</sys:String>
+    <sys:String x:Key="Str_Set_Saturation">Saturation</sys:String>
+    <sys:String x:Key="Str_Set_Blur">Blur</sys:String>
+
+    <sys:String x:Key="Str_Set_SecPlaylist">Playlist</sys:String>
+    <sys:String x:Key="Str_Set_RotateTitle">Auto-rotate wallpapers</sys:String>
+    <sys:String x:Key="Str_Set_RotateDesc">Automatically switch wallpapers on a schedule</sys:String>
+    <sys:String x:Key="Str_Set_RotateInterval">Interval</sys:String>
+    <sys:String x:Key="Str_Set_Rotate15m">15 min</sys:String>
+    <sys:String x:Key="Str_Set_Rotate30m">30 min</sys:String>
+    <sys:String x:Key="Str_Set_Rotate1h">1 hour</sys:String>
+    <sys:String x:Key="Str_Set_RotateStartup">On startup</sys:String>
+    <sys:String x:Key="Str_Set_RotateSource">Source</sys:String>
+    <sys:String x:Key="Str_Set_RotateFavs">Favorites only</sys:String>
+    <sys:String x:Key="Str_Set_RotateAll">Entire library</sys:String>
+
+    <sys:String x:Key="Str_Set_SecPerf">Performance &amp; power</sys:String>
+    <sys:String x:Key="Str_Set_AutoPauseTitle">Auto-pause in fullscreen apps and games</sys:String>
+    <sys:String x:Key="Str_Set_AutoPauseDesc">Automatically pauses wallpapers to avoid PC load</sys:String>
+    <sys:String x:Key="Str_Set_DeepGameTitle">Deep RAM saving in games</sys:String>
+    <sys:String x:Key="Str_Set_DeepGameDesc">Suspends WebView2 during games to free memory and GPU</sys:String>
+    <sys:String x:Key="Str_Set_FpsTitle">Built-in wallpaper frame limit</sys:String>
+    <sys:String x:Key="Str_Set_FpsDesc">Lowering to 30 FPS noticeably reduces GPU and battery usage</sys:String>
+    <sys:String x:Key="Str_Set_Fps30">30 FPS (saver)</sys:String>
+    <sys:String x:Key="Str_Set_Fps60">60 FPS (smooth)</sys:String>
+    <sys:String x:Key="Str_Set_BatteryTitle">Pause on battery power</sys:String>
+    <sys:String x:Key="Str_Set_BatteryDesc">Pauses wallpapers when the laptop is unplugged</sys:String>
+
+    <sys:String x:Key="Str_Set_SecSystem">System</sys:String>
+    <sys:String x:Key="Str_Set_LangTitle">Interface language</sys:String>
+    <sys:String x:Key="Str_Set_LangDesc">Applies instantly without restarting the app</sys:String>
+    <sys:String x:Key="Str_Set_StartupTitle">Start with Windows</sys:String>
+    <sys:String x:Key="Str_Set_StartupDesc">Minimizes to the system tray on sign-in</sys:String>
+
+    <sys:String x:Key="Str_Set_SecAbout">About</sys:String>
+    <sys:String x:Key="Str_About_Subtitle">Live wallpapers for Windows desktop</sys:String>
+    <sys:String x:Key="Str_About_DevLabel">Developer:</sys:String>
+    <sys:String x:Key="Str_About_TrayHint">Clicking the close button (×) minimizes to the tray — wallpapers keep running.</sys:String>
+    <sys:String x:Key="Str_About_ConfigPathFmt">Config file: {0}</sys:String>
+    <sys:String x:Key="Str_About_Copyright">© 2026 wellyeah. All rights reserved.</sys:String>
+    <sys:String x:Key="Str_About_CheckUpdates">Check for updates</sys:String>
+    <sys:String x:Key="Str_About_Telegram">Telegram</sys:String>
+    <sys:String x:Key="Str_About_Website">Website</sys:String>
+    <sys:String x:Key="Str_About_GitHub">GitHub</sys:String>
+
+    <!-- Guide -->
+    <sys:String x:Key="Str_Guide_Title">Guide</sys:String>
+    <sys:String x:Key="Str_Guide_Subtitle">Quick tips to get the most out of WellPaper</sys:String>
+    <sys:String x:Key="Str_Guide_C1Title">How to add your wallpapers</sys:String>
+    <sys:String x:Key="Str_Guide_C1Body">Click "Add wallpaper" in Library or simply drag and drop .mp4, .webm, .html, .jpg, .png, and .webp files into the window. Images come alive in Live Photo mode with parallax and effects, and online wallpapers are available in the Workshop tab.</sys:String>
+    <sys:String x:Key="Str_Guide_C1Tip">Tip: hover over a custom wallpaper card to rename it (pencil icon), add to favorites, or delete it.</sys:String>
+    <sys:String x:Key="Str_Guide_C2Title">Video selection tips</sys:String>
+    <sys:String x:Key="Str_Guide_C2Body">Seamless looping .mp4 (H.264) or .webm videos at 1080p or 4K matching your monitor aspect ratio work best. Short 15–60 second loops deliver smooth playback with minimal disk and GPU load.</sys:String>
+    <sys:String x:Key="Str_Guide_C2Tip">In Settings you can pick fill mode (Cover, Contain, Stretch) and speed from 0.25× to 2.0×.</sys:String>
+    <sys:String x:Key="Str_Guide_C3Title">Game mode and power saving</sys:String>
+    <sys:String x:Key="Str_Guide_C3Body">When you run a fullscreen game or video, WellPaper pauses wallpapers and suspends WebView2 via TrySuspendAsync(), freeing RAM, CPU, and GPU. Animation resumes instantly when you exit fullscreen.</sys:String>
+    <sys:String x:Key="Str_Guide_C3Tip">Wallpapers also pause when the screen locks (Win+L) and optionally on laptop battery power. Built-in scenes support a 30 FPS limit.</sys:String>
+    <sys:String x:Key="Str_Guide_C4Title">System tray controls</sys:String>
+    <sys:String x:Key="Str_Guide_C4Body">Clicking the close button (×) minimizes WellPaper to the system tray near the clock while wallpapers keep running. Left-click the icon (or launch WellPaper.exe again) to reopen the main window.</sys:String>
+    <sys:String x:Key="Str_Guide_C4Tip">Right-click the tray icon for quick actions: "Open WellPaper", "Pause / Resume wallpaper", and "Exit".</sys:String>
+    <sys:String x:Key="Str_Guide_C5Title">Image adjustments</sys:String>
+    <sys:String x:Key="Str_Guide_C5Body">If desktop icons are hard to read on bright wallpapers, open Settings → Image adjustments. Lower brightness to 75–85% or add subtle blur (2–6 px) — changes apply immediately.</sys:String>
+    <sys:String x:Key="Str_Guide_C5Tip">Click "Reset" to restore the default filter values in one click.</sys:String>
+
+    <!-- Drag & Drop -->
+    <sys:String x:Key="Str_Drop_Title">Drop file to add it to WellPaper</sys:String>
+    <sys:String x:Key="Str_Drop_Sub">Supports .mp4, .webm, .html, .jpg, .png and .webp</sys:String>
+
+    <!-- Modals -->
+    <sys:String x:Key="Str_Rename_Title">Rename wallpaper</sys:String>
+    <sys:String x:Key="Str_Rename_Sub">Enter a new name for this card</sys:String>
+
+    <sys:String x:Key="Str_Delete_Title">Delete wallpaper</sys:String>
+    <sys:String x:Key="Str_Delete_Sub">This action cannot be undone</sys:String>
+    <sys:String x:Key="Str_Delete_Question">Are you sure you want to delete this wallpaper?</sys:String>
+
+    <sys:String x:Key="Str_Suggest_Title">Submit wallpaper</sys:String>
+    <sys:String x:Key="Str_Suggest_Sub">Add your work to the WellPaper Workshop</sys:String>
+    <sys:String x:Key="Str_Suggest_P1">Want your wallpaper featured in the WellPaper Workshop?</sys:String>
+    <sys:String x:Key="Str_Suggest_P2">Send your file (.mp4, .webm up to 25 MB, or an .html scene), a title, and your nickname — after review I will add it to the catalog with full credit to you.</sys:String>
+    <sys:String x:Key="Str_Suggest_Telegram">Send via Telegram</sys:String>
+    <sys:String x:Key="Str_Suggest_GitHub">Create GitHub issue</sys:String>
+
+    <!-- Update modal & status -->
+    <sys:String x:Key="Str_Update_TitleDefault">WellPaper update available</sys:String>
+    <sys:String x:Key="Str_Update_TitleFmt">WellPaper v{0} update available</sys:String>
+    <sys:String x:Key="Str_Update_Sub">A new version is ready to install</sys:String>
+    <sys:String x:Key="Str_Update_WhatsNew">What's new:</sys:String>
+    <sys:String x:Key="Str_Update_DefaultNotes">Bug fixes and stability improvements</sys:String>
+    <sys:String x:Key="Str_Update_OpenGitHub">Open on GitHub</sys:String>
+    <sys:String x:Key="Str_Update_Later">Later</sys:String>
+    <sys:String x:Key="Str_Update_Now">Update now</sys:String>
+    <sys:String x:Key="Str_Update_Retry">Retry</sys:String>
+    <sys:String x:Key="Str_Update_Downloading">Downloading...</sys:String>
+    <sys:String x:Key="Str_Update_ProgressZero">Downloading: 0%</sys:String>
+    <sys:String x:Key="Str_Update_ProgressFmt">Downloading: {0:0}% · {1:0.0} / {2:0.0} MB</sys:String>
+    <sys:String x:Key="Str_Update_ProgressMbFmt">Downloading: {0:0.0} MB</sys:String>
+    <sys:String x:Key="Str_Update_Launching">Launching installer...</sys:String>
+    <sys:String x:Key="Str_Update_Checking">Checking...</sys:String>
+    <sys:String x:Key="Str_Update_UpToDate">You have the latest version</sys:String>
+    <sys:String x:Key="Str_Update_CheckError">Could not check for updates</sys:String>
+    <sys:String x:Key="Str_Update_AvailableFmt">Update v{0} available</sys:String>
+    <sys:String x:Key="Str_Update_ErrDownloadFmt">Download error: {0}</sys:String>
+    <sys:String x:Key="Str_Update_ErrCorrupt">Update file is missing or corrupted.</sys:String>
+    <sys:String x:Key="Str_Update_ErrEmpty">Downloaded update file is empty.</sys:String>
+    <sys:String x:Key="Str_Update_ErrSave">Failed to save the update file.</sys:String>
+
+    <!-- Tray -->
+    <sys:String x:Key="Str_Tray_Open">Open WellPaper</sys:String>
+    <sys:String x:Key="Str_Tray_Pause">Pause wallpaper</sys:String>
+    <sys:String x:Key="Str_Tray_Resume">Resume wallpaper</sys:String>
+    <sys:String x:Key="Str_Tray_Exit">Exit</sys:String>
+
+    <!-- Toasts & Dialogs -->
+    <sys:String x:Key="Str_Toast_AppliedFmt">Wallpaper applied: {0}</sys:String>
+    <sys:String x:Key="Str_Toast_AddedOne">Wallpaper added</sys:String>
+    <sys:String x:Key="Str_Toast_AddedManyFmt">Wallpapers added: {0}</sys:String>
+    <sys:String x:Key="Str_Toast_Renamed">Name updated</sys:String>
+    <sys:String x:Key="Str_Toast_Deleted">Wallpaper deleted</sys:String>
+    <sys:String x:Key="Str_Toast_FavAdded">Added to favorites</sys:String>
+    <sys:String x:Key="Str_Toast_FavRemoved">Removed from favorites</sys:String>
+    <sys:String x:Key="Str_Toast_WsOnline">Catalog updated (online)</sys:String>
+    <sys:String x:Key="Str_Toast_WsOffline">Loaded built-in catalog</sys:String>
+    <sys:String x:Key="Str_Toast_WsAddedFmt">Added from Workshop: {0}</sys:String>
+    <sys:String x:Key="Str_Toast_WsErrorFmt">Download error: {0}</sys:String>
+    <sys:String x:Key="Str_Toast_LinkError">Could not open link</sys:String>
+    <sys:String x:Key="Str_Toast_FiltersReset">Filters reset</sys:String>
+    <sys:String x:Key="Str_Toast_FpsFmt">Frame limit: {0} FPS</sys:String>
+    <sys:String x:Key="Str_Toast_DebugStartup">Auto-start is disabled in Debug builds</sys:String>
+    <sys:String x:Key="Str_Dialog_SelectTitle">Select wallpaper file</sys:String>
+    <sys:String x:Key="Str_Dialog_SelectFilter">Supported wallpapers (*.mp4;*.webm;*.html;*.htm;*.jpg;*.jpeg;*.png;*.webp)|*.mp4;*.webm;*.html;*.htm;*.jpg;*.jpeg;*.png;*.webp|Video (*.mp4;*.webm)|*.mp4;*.webm|Live Photo images (*.jpg;*.jpeg;*.png;*.webp)|*.jpg;*.jpeg;*.png;*.webp|HTML pages (*.html;*.htm)|*.html;*.htm|All files (*.*)|*.*</sys:String>
+
+</ResourceDictionary>

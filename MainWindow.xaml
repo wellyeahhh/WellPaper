@@ -27,6 +27,224 @@
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
+    <Window.Resources>
+        <DataTemplate x:Key="WallpaperCardTemplate" DataType="{x:Type models:WallpaperItem}">
+            <Grid x:Name="CardRoot"
+                  Width="{Binding CardWidth, ElementName=Self}"
+                  Margin="0,0,16,16"
+                  Background="Transparent"
+                  Cursor="Hand"
+                  MouseLeftButtonUp="OnWallpaperCardClick">
+
+                <!-- Card body (lightweight border, no DropShadowEffect) -->
+                <Border x:Name="CardBorder"
+                        Background="{StaticResource CardBackgroundBrush}"
+                        BorderBrush="{StaticResource BorderSubtleBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <Grid x:Name="PreviewArea"
+                              Grid.Row="0"
+                              Height="{Binding CardPreviewHeight, ElementName=Self}">
+
+                            <!-- Fallback preview (for custom files while loading thumbnail) -->
+                            <Border x:Name="FallbackPreview" CornerRadius="11,11,0,0" ClipToBounds="True">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#191D34" Offset="0" />
+                                        <GradientStop Color="#2B1E4A" Offset="0.55" />
+                                        <GradientStop Color="#0D3B5E" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <Border x:Name="GenericPreviewIcon"
+                                        Width="46"
+                                        Height="46"
+                                        CornerRadius="23"
+                                        Background="#40000000"
+                                        BorderBrush="#30FFFFFF"
+                                        BorderThickness="1"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                    <TextBlock x:Name="PreviewGlyph"
+                                               FontFamily="Segoe MDL2 Assets"
+                                               Text="&#xE768;"
+                                               FontSize="16"
+                                               Foreground="#E2E8F0"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                                </Border>
+                            </Border>
+
+                            <!-- Real image / video thumbnail -->
+                            <Border x:Name="ThumbnailOverlay"
+                                    CornerRadius="11,11,0,0"
+                                    Visibility="Collapsed"
+                                    RenderOptions.BitmapScalingMode="HighQuality">
+                                <Border.Background>
+                                    <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="UniformToFill" />
+                                </Border.Background>
+                            </Border>
+
+                            <!-- Bottom scrim -->
+                            <Border CornerRadius="11,11,0,0" IsHitTestVisible="False">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0.45" EndPoint="0,1">
+                                        <GradientStop Color="#00000000" Offset="0" />
+                                        <GradientStop Color="#80000000" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
+
+                            <!-- Type badge -->
+                            <Border x:Name="TypeBadgeBorder"
+                                    Background="#B012121A"
+                                    BorderBrush="#26FFFFFF"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="7,3"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    Margin="9">
+                                <TextBlock x:Name="TypeBadgeText" Text="{Binding TypeBadge}" FontSize="9.5" FontWeight="SemiBold" Foreground="#EAEAF2" />
+                            </Border>
+
+                            <!-- Active badge -->
+                            <Border x:Name="ActiveBadge"
+                                    Background="{StaticResource AccentBrush}"
+                                    CornerRadius="6"
+                                    Padding="7,3"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Bottom"
+                                    Margin="9"
+                                    Visibility="Collapsed">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE73E;" FontSize="9" FontWeight="Bold" Foreground="{StaticResource AccentTextBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
+                                    <TextBlock Text="{DynamicResource Str_Card_Active}" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource AccentTextBrush}" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Actions: Favorite, Rename, Delete -->
+                            <StackPanel Orientation="Horizontal"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Top"
+                                        Margin="8">
+                                <Button x:Name="FavoriteButton"
+                                        Style="{StaticResource CardFavoriteButtonStyle}"
+                                        Content="&#xE734;"
+                                        ToolTip="{DynamicResource Str_Card_FavAdd}"
+                                        Opacity="0"
+                                        Click="OnToggleFavoriteClick" />
+                                <Button x:Name="RenameButton"
+                                        Style="{StaticResource CardEditButtonStyle}"
+                                        Content="&#xE70F;"
+                                        ToolTip="{DynamicResource Str_Card_Rename}"
+                                        Margin="6,0,0,0"
+                                        Opacity="0"
+                                        Click="OnRenameWallpaperClick" />
+                                <Button x:Name="DeleteButton"
+                                        Style="{StaticResource CardDeleteButtonStyle}"
+                                        Content="&#xE74D;"
+                                        ToolTip="{DynamicResource Str_Card_Delete}"
+                                        Margin="6,0,0,0"
+                                        Opacity="0"
+                                        Click="OnRemoveWallpaperClick" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Meta -->
+                        <StackPanel Grid.Row="1" Margin="13,10,13,12">
+                            <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Subtitle}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Hover highlight -->
+                <Border x:Name="HoverRing"
+                        CornerRadius="12"
+                        BorderThickness="1"
+                        BorderBrush="#40FFFFFF"
+                        Background="#07FFFFFF"
+                        Opacity="0"
+                        IsHitTestVisible="False" />
+
+                <!-- Selected highlight (lightweight frame, no DropShadowEffect) -->
+                <Border x:Name="SelectedRing"
+                        CornerRadius="12"
+                        BorderThickness="2"
+                        BorderBrush="{StaticResource AccentBrush}"
+                        Visibility="Collapsed"
+                        IsHitTestVisible="False" />
+            </Grid>
+
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsInteractive}" Value="True">
+                    <Setter TargetName="TypeBadgeBorder" Property="Background" Value="#CC102A3A" />
+                    <Setter TargetName="TypeBadgeBorder" Property="BorderBrush" Value="#7760CDFF" />
+                    <Setter TargetName="TypeBadgeText" Property="Foreground" Value="{StaticResource AccentBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsBuiltIn}" Value="True">
+                    <Setter TargetName="RenameButton" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="DeleteButton" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Html">
+                    <Setter TargetName="PreviewGlyph" Property="Text" Value="&#xE774;" />
+                    <Setter TargetName="FallbackPreview" Property="Background">
+                        <Setter.Value>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#0D3B3E" Offset="0" />
+                                <GradientStop Color="#1A2C50" Offset="1" />
+                            </LinearGradientBrush>
+                        </Setter.Value>
+                    </Setter>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="Photo">
+                    <Setter TargetName="PreviewGlyph" Property="Text" Value="&#xEB9F;" />
+                    <Setter TargetName="FallbackPreview" Property="Background">
+                        <Setter.Value>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#2B1E4A" Offset="0" />
+                                <GradientStop Color="#12304D" Offset="1" />
+                            </LinearGradientBrush>
+                        </Setter.Value>
+                    </Setter>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasThumbnail}" Value="True">
+                    <Setter TargetName="ThumbnailOverlay" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="GenericPreviewIcon" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+
+                <!-- Favorite: star stays visible (base opacity 1) -->
+                <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                    <Setter TargetName="FavoriteButton" Property="Content" Value="&#xE735;" />
+                    <Setter TargetName="FavoriteButton" Property="Foreground" Value="#FACC15" />
+                    <Setter TargetName="FavoriteButton" Property="ToolTip" Value="{DynamicResource Str_Card_FavRemove}" />
+                    <Setter TargetName="FavoriteButton" Property="Opacity" Value="1" />
+                </DataTrigger>
+
+                <!-- Selected: instant accent ring -->
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="ActiveBadge" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="SelectedRing" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+
+                <!-- Hover: instant border highlight + show actions (zero lag) -->
+                <Trigger SourceName="CardRoot" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="CardBorder" Property="Background" Value="{StaticResource CardHoverBrush}" />
+                    <Setter TargetName="HoverRing" Property="Opacity" Value="1" />
+                    <Setter TargetName="FavoriteButton" Property="Opacity" Value="1" />
+                    <Setter TargetName="RenameButton" Property="Opacity" Value="1" />
+                    <Setter TargetName="DeleteButton" Property="Opacity" Value="1" />
+                </Trigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+
     <Border x:Name="RootBorder"
             BorderBrush="{StaticResource WindowStrokeBrush}"
             BorderThickness="1"
@@ -88,14 +306,14 @@
                                            FontSize="16.5"
                                            FontWeight="SemiBold"
                                            Foreground="{StaticResource TextPrimaryBrush}" />
-                                <TextBlock Text="Живые обои"
+                                <TextBlock Text="{DynamicResource Str_Brand_Subtitle}"
                                            FontSize="11.5"
                                            Foreground="{StaticResource TextSecondaryBrush}" />
                             </StackPanel>
                         </StackPanel>
 
                         <TextBlock Grid.Row="1"
-                                   Text="МЕНЮ"
+                                   Text="{DynamicResource Str_Nav_Menu}"
                                    FontSize="10.5"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource TextTertiaryBrush}"
@@ -110,7 +328,7 @@
                                          Checked="OnTabChanged">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8B9;" FontSize="17" Foreground="#E4E6F0" Margin="4,0,13,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="Библиотека" VerticalAlignment="Center" />
+                                    <TextBlock Text="{DynamicResource Str_Nav_Library}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </RadioButton>
 
@@ -120,7 +338,7 @@
                                          Checked="OnTabChanged">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE719;" FontSize="17" Foreground="#E4E6F0" Margin="4,0,13,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="Мастерская" VerticalAlignment="Center" />
+                                    <TextBlock Text="{DynamicResource Str_Nav_Workshop}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </RadioButton>
 
@@ -130,7 +348,7 @@
                                          Checked="OnTabChanged">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE713;" FontSize="17" Foreground="#E4E6F0" Margin="4,0,13,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="Настройки" VerticalAlignment="Center" />
+                                    <TextBlock Text="{DynamicResource Str_Nav_Settings}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </RadioButton>
 
@@ -140,7 +358,7 @@
                                          Checked="OnTabChanged">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE82D;" FontSize="17" Foreground="#E4E6F0" Margin="4,0,13,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="Инструкция" VerticalAlignment="Center" />
+                                    <TextBlock Text="{DynamicResource Str_Nav_Guide}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </RadioButton>
                         </StackPanel>
@@ -227,17 +445,17 @@
                                     VerticalAlignment="Top">
                             <Button Style="{StaticResource TitleBarButtonStyle}"
                                     Content="&#xE921;"
-                                    ToolTip="Свернуть"
+                                    ToolTip="{DynamicResource Str_Win_Minimize}"
                                     Click="OnMinimizeClick" />
                             <Button x:Name="MaximizeButton"
                                     Style="{StaticResource TitleBarButtonStyle}"
                                     Content="&#xE922;"
-                                    ToolTip="Развернуть"
+                                    ToolTip="{DynamicResource Str_Win_Maximize}"
                                     Click="OnMaximizeRestoreClick" />
                             <Button x:Name="CloseButton"
                                     Style="{StaticResource TitleBarCloseButtonStyle}"
                                     Content="&#xE8BB;"
-                                    ToolTip="Свернуть в трей"
+                                    ToolTip="{DynamicResource Str_Win_CloseToTray}"
                                     Click="OnCloseToTrayClick" />
                         </StackPanel>
                     </Grid>
@@ -247,6 +465,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
@@ -254,7 +473,7 @@
                         <Grid Grid.Row="0" Margin="0,0,12,18">
                             <StackPanel VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="Библиотека"
+                                    <TextBlock Text="{DynamicResource Str_Lib_Title}"
                                                FontFamily="{StaticResource DisplayFontFamily}"
                                                FontSize="28"
                                                FontWeight="SemiBold"
@@ -286,7 +505,7 @@
                                     Click="OnAddWallpaperClick">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE710;" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="Добавить обои" VerticalAlignment="Center" />
+                                    <TextBlock Text="{DynamicResource Str_Lib_AddBtn}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Button>
                         </Grid>
@@ -320,7 +539,7 @@
                                                Margin="0,0,9,0" />
                                     <Grid Grid.Column="1">
                                         <TextBlock x:Name="SearchPlaceholder"
-                                                   Text="Поиск по названию..."
+                                                   Text="{DynamicResource Str_Lib_SearchPlaceholder}"
                                                    FontSize="12.5"
                                                    Foreground="{StaticResource TextTertiaryBrush}"
                                                    VerticalAlignment="Center"
@@ -340,236 +559,335 @@
                             </Border>
 
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                <RadioButton x:Name="FilterAllRadio" GroupName="LibraryFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="Все" Tag="All" IsChecked="True" Checked="OnLibraryFilterChanged" />
-                                <RadioButton x:Name="FilterFavoritesRadio" GroupName="LibraryFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="Избранное" Tag="Favorites" Checked="OnLibraryFilterChanged" />
-                                <RadioButton x:Name="FilterVideoRadio" GroupName="LibraryFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="Видео" Tag="Video" Checked="OnLibraryFilterChanged" />
-                                <RadioButton x:Name="FilterPhotoRadio" GroupName="LibraryFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="Фото" Tag="Photo" Checked="OnLibraryFilterChanged" />
-                                <RadioButton x:Name="FilterBuiltInRadio" GroupName="LibraryFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="Встроенные" Tag="BuiltIn" Checked="OnLibraryFilterChanged" />
+                                <RadioButton x:Name="FilterAllRadio" GroupName="LibraryFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="{DynamicResource Str_Filter_All}" Tag="All" IsChecked="True" Checked="OnLibraryFilterChanged" />
+                                <RadioButton x:Name="FilterFavoritesRadio" GroupName="LibraryFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="{DynamicResource Str_Filter_Favorites}" Tag="Favorites" Checked="OnLibraryFilterChanged" />
+                                <RadioButton x:Name="FilterAsciiRadio" GroupName="LibraryFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="{DynamicResource Str_Filter_Ascii}" Tag="Ascii" Checked="OnLibraryFilterChanged" />
+                                <RadioButton x:Name="FilterBuiltInRadio" GroupName="LibraryFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="{DynamicResource Str_Filter_BuiltIn}" Tag="BuiltIn" Checked="OnLibraryFilterChanged" />
+                                <RadioButton x:Name="FilterVideoRadio" GroupName="LibraryFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="{DynamicResource Str_Filter_Video}" Tag="Video" Checked="OnLibraryFilterChanged" />
+                                <RadioButton x:Name="FilterPhotoRadio" GroupName="LibraryFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="{DynamicResource Str_Filter_Photo}" Tag="Photo" Checked="OnLibraryFilterChanged" />
                             </StackPanel>
                         </Grid>
 
+                        <!-- Contextual settings panels (Interactive ASCII or Video ASCII) -->
+                        <StackPanel Grid.Row="2">
+                            <!-- Interactive ASCII Live Settings (shown only when an interactive scene is active) -->
+                            <Border x:Name="AsciiEyeSettingsPanel"
+                                    Background="{StaticResource CardBackgroundBrush}"
+                                    BorderBrush="#4460CDFF"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="16,12"
+                                    Margin="0,0,12,14"
+                                    Visibility="Collapsed">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,22,0">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7B3;" FontSize="13.5" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="InteractiveSettingsTitleText" Text="{DynamicResource Str_Ascii_TitleDefault}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                        </StackPanel>
+
+                                        <Border Background="{StaticResource SurfaceSunkenBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="3">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="AsciiThemeWhiteRadio" GroupName="AsciiEyeTheme" Style="{StaticResource SegmentedOptionStyle}" Padding="10,5" Tag="white" Checked="OnAsciiEyeThemeChanged">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="9" Height="9" Fill="#EAEAEA" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{DynamicResource Str_Ascii_ThemeWhite}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </RadioButton>
+                                                <RadioButton x:Name="AsciiThemeMatrixRadio" GroupName="AsciiEyeTheme" Style="{StaticResource SegmentedOptionStyle}" Padding="10,5" Margin="2,0,0,0" Tag="matrix" Checked="OnAsciiEyeThemeChanged">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="9" Height="9" Fill="#00FF66" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{DynamicResource Str_Ascii_ThemeMatrix}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </RadioButton>
+                                                <RadioButton x:Name="AsciiThemeCyanRadio" GroupName="AsciiEyeTheme" Style="{StaticResource SegmentedOptionStyle}" Padding="10,5" Margin="2,0,0,0" Tag="cyan" Checked="OnAsciiEyeThemeChanged">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="9" Height="9" Fill="#00E5FF" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{DynamicResource Str_Ascii_ThemeCyan}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </RadioButton>
+                                                <RadioButton x:Name="AsciiThemeRedRadio" GroupName="AsciiEyeTheme" Style="{StaticResource SegmentedOptionStyle}" Padding="10,5" Margin="2,0,0,0" Tag="red" Checked="OnAsciiEyeThemeChanged">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="9" Height="9" Fill="#FF2A4B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{DynamicResource Str_Ascii_ThemeRed}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </RadioButton>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" MinWidth="180" MaxWidth="320" HorizontalAlignment="Stretch">
+                                        <DockPanel Margin="0,0,0,6">
+                                            <TextBlock Text="{DynamicResource Str_Ascii_Density}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBlock x:Name="AsciiDensityValueText" Text="50%" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Right" />
+                                        </DockPanel>
+                                        <Slider x:Name="AsciiDensitySlider"
+                                                Style="{StaticResource Win11SliderStyle}"
+                                                Minimum="0"
+                                                Maximum="100"
+                                                TickFrequency="1"
+                                                IsSnapToTickEnabled="True"
+                                                ValueChanged="OnAsciiEyeDensityChanged" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Video ASCII Mode Panel (shown only when a Video wallpaper is active) -->
+                            <Border x:Name="VideoAsciiSettingsPanel"
+                                    Background="{StaticResource CardBackgroundBrush}"
+                                    BorderBrush="#4460CDFF"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="16,12"
+                                    Margin="0,0,12,14"
+                                    Visibility="Collapsed">
+                                <StackPanel>
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE756;" FontSize="13.5" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{DynamicResource Str_VideoAscii_Title}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{DynamicResource Str_VideoAscii_Sub}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <CheckBox x:Name="VideoAsciiToggle"
+                                                  Style="{StaticResource Win11ToggleSwitchStyle}"
+                                                  HorizontalAlignment="Right"
+                                                  Checked="OnVideoAsciiToggleChanged"
+                                                  Unchecked="OnVideoAsciiToggleChanged" />
+                                    </Grid>
+
+                                    <Grid x:Name="VideoAsciiOptionsGrid" Margin="0,12,0,0" Visibility="Collapsed">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <Border Grid.Row="0"
+                                                Grid.Column="0"
+                                                Background="{StaticResource SurfaceSunkenBrush}"
+                                                BorderBrush="{StaticResource BorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="8"
+                                                Padding="3"
+                                                Margin="0,0,22,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="VideoAsciiOriginalRadio" GroupName="VideoAsciiColorMode" Style="{StaticResource SegmentedOptionStyle}" Padding="10,5" Tag="original" Checked="OnVideoAsciiColorModeChanged">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="9" Height="9" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                            <Ellipse.Fill>
+                                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                                    <GradientStop Color="#FF5F6D" Offset="0" />
+                                                                    <GradientStop Color="#FFC371" Offset="0.5" />
+                                                                    <GradientStop Color="#38BDF8" Offset="1" />
+                                                                </LinearGradientBrush>
+                                                            </Ellipse.Fill>
+                                                        </Ellipse>
+                                                        <TextBlock Text="{DynamicResource Str_VideoAscii_ColorOrig}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </RadioButton>
+                                                <RadioButton x:Name="VideoAsciiMatrixRadio" GroupName="VideoAsciiColorMode" Style="{StaticResource SegmentedOptionStyle}" Padding="10,5" Margin="2,0,0,0" Tag="matrix" Checked="OnVideoAsciiColorModeChanged">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="9" Height="9" Fill="#00FF66" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{DynamicResource Str_VideoAscii_ColorMatrix}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </RadioButton>
+                                                <RadioButton x:Name="VideoAsciiRedRadio" GroupName="VideoAsciiColorMode" Style="{StaticResource SegmentedOptionStyle}" Padding="10,5" Margin="2,0,0,0" Tag="red" Checked="OnVideoAsciiColorModeChanged">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="9" Height="9" Fill="#FF2A4B" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{DynamicResource Str_VideoAscii_ColorRed}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </RadioButton>
+                                                <RadioButton x:Name="VideoAsciiCyanRadio" GroupName="VideoAsciiColorMode" Style="{StaticResource SegmentedOptionStyle}" Padding="10,5" Margin="2,0,0,0" Tag="cyan" Checked="OnVideoAsciiColorModeChanged">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="9" Height="9" Fill="#00E5FF" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{DynamicResource Str_VideoAscii_ColorCyan}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </RadioButton>
+                                                <RadioButton x:Name="VideoAsciiBwRadio" GroupName="VideoAsciiColorMode" Style="{StaticResource SegmentedOptionStyle}" Padding="10,5" Margin="2,0,0,0" Tag="bw" Checked="OnVideoAsciiColorModeChanged">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Ellipse Width="9" Height="9" Fill="#EAEAEA" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{DynamicResource Str_VideoAscii_ColorBw}" VerticalAlignment="Center" />
+                                                    </StackPanel>
+                                                </RadioButton>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <StackPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Center" MinWidth="160" MaxWidth="320" HorizontalAlignment="Stretch">
+                                            <DockPanel Margin="0,0,0,6">
+                                                <TextBlock Text="{DynamicResource Str_Ascii_Density}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                <TextBlock x:Name="VideoAsciiDensityValueText" Text="50%" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Right" />
+                                            </DockPanel>
+                                            <Slider x:Name="VideoAsciiDensitySlider"
+                                                    Style="{StaticResource Win11SliderStyle}"
+                                                    Minimum="0"
+                                                    Maximum="100"
+                                                    TickFrequency="1"
+                                                    IsSnapToTickEnabled="True"
+                                                    ValueChanged="OnVideoAsciiDensityChanged" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,10,22,0">
+                                            <TextBlock Text="{DynamicResource Str_VideoAscii_Symbols}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <Border Background="{StaticResource SurfaceSunkenBrush}"
+                                                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                                                    BorderThickness="1"
+                                                    CornerRadius="8"
+                                                    Padding="3">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton x:Name="VideoAsciiCharsetFullRadio" GroupName="VideoAsciiCharset" Style="{StaticResource SegmentedOptionStyle}" Padding="10,5" Tag="full" Content="{DynamicResource Str_VideoAscii_CsFull}" ToolTip="{DynamicResource Str_VideoAscii_CsFullTip}" Checked="OnVideoAsciiCharsetChanged" />
+                                                    <RadioButton x:Name="VideoAsciiCharsetClassicRadio" GroupName="VideoAsciiCharset" Style="{StaticResource SegmentedOptionStyle}" Padding="10,5" Margin="2,0,0,0" Tag="classic" Content="{DynamicResource Str_VideoAscii_CsClassic}" ToolTip=" .:-=+*#%@" Checked="OnVideoAsciiCharsetChanged" />
+                                                    <RadioButton x:Name="VideoAsciiCharsetMinimalRadio" GroupName="VideoAsciiCharset" Style="{StaticResource SegmentedOptionStyle}" Padding="10,5" Margin="2,0,0,0" Tag="minimal" Content="{DynamicResource Str_VideoAscii_CsMinimal}" ToolTip=" ·:+*#" Checked="OnVideoAsciiCharsetChanged" />
+                                                    <RadioButton x:Name="VideoAsciiCharsetBlocksRadio" GroupName="VideoAsciiCharset" Style="{StaticResource SegmentedOptionStyle}" Padding="10,5" Margin="2,0,0,0" Tag="blocks" Content="{DynamicResource Str_VideoAscii_CsBlocks}" ToolTip=" ░▒▓█" Checked="OnVideoAsciiCharsetChanged" />
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" MinWidth="160" MaxWidth="320" HorizontalAlignment="Stretch" Margin="0,10,0,0">
+                                            <DockPanel Margin="0,0,0,6">
+                                                <TextBlock Text="{DynamicResource Str_VideoAscii_BgOpacity}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                <TextBlock x:Name="VideoAsciiBgOpacityValueText" Text="18%" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Right" />
+                                            </DockPanel>
+                                            <Slider x:Name="VideoAsciiBgOpacitySlider"
+                                                    Style="{StaticResource Win11SliderStyle}"
+                                                    Minimum="0"
+                                                    Maximum="40"
+                                                    TickFrequency="1"
+                                                    IsSnapToTickEnabled="True"
+                                                    ValueChanged="OnVideoAsciiBgOpacityChanged" />
+                                        </StackPanel>
+
+                                        <!-- Row 2: Cursor glow toggle + Reset button -->
+                                        <StackPanel Grid.Row="2" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,12,22,0">
+                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE945;" FontSize="13" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{DynamicResource Str_VideoAscii_CursorGlow}" FontSize="12.5" FontWeight="Medium" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{DynamicResource Str_VideoAscii_CursorGlowSub}" FontSize="11.5" Foreground="{StaticResource TextTertiaryBrush}" Margin="8,0,14,0" VerticalAlignment="Center" />
+                                            <CheckBox x:Name="VideoAsciiCursorGlowToggle"
+                                                      Style="{StaticResource Win11ToggleSwitchStyle}"
+                                                      VerticalAlignment="Center"
+                                                      Checked="OnVideoAsciiCursorGlowChanged"
+                                                      Unchecked="OnVideoAsciiCursorGlowChanged" />
+                                        </StackPanel>
+
+                                        <Button x:Name="VideoAsciiResetButton"
+                                                Grid.Row="2"
+                                                Grid.Column="1"
+                                                Style="{StaticResource SecondaryButtonStyle}"
+                                                FontSize="12"
+                                                Padding="12,5"
+                                                Margin="0,12,0,0"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Center"
+                                                Click="OnResetVideoAsciiClick">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE72C;" FontSize="11" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                                <TextBlock Text="{DynamicResource Str_Btn_Reset}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
                         <!-- Cards -->
                         <ScrollViewer x:Name="LibraryScrollViewer"
-                                      Grid.Row="2"
+                                      Grid.Row="3"
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled"
                                       SizeChanged="OnLibraryScrollViewerSizeChanged">
                             <Grid Margin="0,6,0,24">
-                                <ItemsControl x:Name="WallpapersItemsControl">
+                                <!-- Categorized 4-section view (used when filter is "All") -->
+                                <StackPanel x:Name="CategorizedLibraryPanel">
+                                    <!-- Section 1: Interactive ASCII -->
+                                    <StackPanel x:Name="SectionAsciiPanel" Margin="0,0,0,10">
+                                        <StackPanel Orientation="Horizontal" Margin="2,0,0,10">
+                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE756;" FontSize="13.5" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{DynamicResource Str_Sec_Ascii}" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                            <Border Background="{StaticResource AccentSubtleBrush}" BorderBrush="#5560CDFF" BorderThickness="1" CornerRadius="10" Padding="8,1" Margin="9,1,0,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="SectionAsciiCountText" Text="0" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <ItemsControl x:Name="SectionAsciiItemsControl" ItemTemplate="{StaticResource WallpaperCardTemplate}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <!-- Section 2: My live wallpapers (user videos & custom html) -->
+                                    <StackPanel x:Name="SectionMyLivePanel" Margin="0,0,0,10">
+                                        <StackPanel Orientation="Horizontal" Margin="2,0,0,10">
+                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE714;" FontSize="13.5" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{DynamicResource Str_Sec_MyLive}" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                            <Border Background="#12FFFFFF" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="8,1" Margin="9,1,0,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="SectionMyLiveCountText" Text="0" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <ItemsControl x:Name="SectionMyLiveItemsControl" ItemTemplate="{StaticResource WallpaperCardTemplate}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <!-- Section 3: My regular wallpapers (user photos / Live Photo) -->
+                                    <StackPanel x:Name="SectionMyPhotoPanel" Margin="0,0,0,10">
+                                        <StackPanel Orientation="Horizontal" Margin="2,0,0,10">
+                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xEB9F;" FontSize="13.5" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{DynamicResource Str_Sec_MyPhoto}" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                            <Border Background="#12FFFFFF" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="8,1" Margin="9,1,0,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="SectionMyPhotoCountText" Text="0" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <ItemsControl x:Name="SectionMyPhotoItemsControl" ItemTemplate="{StaticResource WallpaperCardTemplate}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <!-- Section 4: Built-in live wallpapers -->
+                                    <StackPanel x:Name="SectionBuiltInPanel" Margin="0,0,0,6">
+                                        <StackPanel Orientation="Horizontal" Margin="2,0,0,10">
+                                            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE80A;" FontSize="13.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{DynamicResource Str_Sec_BuiltIn}" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                            <Border Background="#12FFFFFF" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="8,1" Margin="9,1,0,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="SectionBuiltInCountText" Text="0" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <ItemsControl x:Name="SectionBuiltInItemsControl" ItemTemplate="{StaticResource WallpaperCardTemplate}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <!-- Flat grid view (used when a specific filter chip is active) -->
+                                <ItemsControl x:Name="WallpapersItemsControl"
+                                              Visibility="Collapsed"
+                                              ItemTemplate="{StaticResource WallpaperCardTemplate}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
                                             <WrapPanel Orientation="Horizontal" />
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
-
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type models:WallpaperItem}">
-                                            <Grid x:Name="CardRoot"
-                                                  Width="{Binding CardWidth, ElementName=Self}"
-                                                  Margin="0,0,16,16"
-                                                  Background="Transparent"
-                                                  Cursor="Hand"
-                                                  MouseLeftButtonUp="OnWallpaperCardClick">
-
-                                                <!-- Card body (lightweight border, no DropShadowEffect) -->
-                                                <Border x:Name="CardBorder"
-                                                        Background="{StaticResource CardBackgroundBrush}"
-                                                        BorderBrush="{StaticResource BorderSubtleBrush}"
-                                                        BorderThickness="1"
-                                                        CornerRadius="12">
-                                                    <Grid>
-                                                        <Grid.RowDefinitions>
-                                                            <RowDefinition Height="Auto" />
-                                                            <RowDefinition Height="Auto" />
-                                                        </Grid.RowDefinitions>
-
-                                                        <Grid x:Name="PreviewArea"
-                                                              Grid.Row="0"
-                                                              Height="{Binding CardPreviewHeight, ElementName=Self}">
-
-                                                            <!-- Fallback preview (for custom files while loading thumbnail) -->
-                                                            <Border x:Name="FallbackPreview" CornerRadius="11,11,0,0" ClipToBounds="True">
-                                                                <Border.Background>
-                                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                                        <GradientStop Color="#191D34" Offset="0" />
-                                                                        <GradientStop Color="#2B1E4A" Offset="0.55" />
-                                                                        <GradientStop Color="#0D3B5E" Offset="1" />
-                                                                    </LinearGradientBrush>
-                                                                </Border.Background>
-                                                                <Border x:Name="GenericPreviewIcon"
-                                                                        Width="46"
-                                                                        Height="46"
-                                                                        CornerRadius="23"
-                                                                        Background="#40000000"
-                                                                        BorderBrush="#30FFFFFF"
-                                                                        BorderThickness="1"
-                                                                        HorizontalAlignment="Center"
-                                                                        VerticalAlignment="Center">
-                                                                    <TextBlock x:Name="PreviewGlyph"
-                                                                               FontFamily="Segoe MDL2 Assets"
-                                                                               Text="&#xE768;"
-                                                                               FontSize="16"
-                                                                               Foreground="#E2E8F0"
-                                                                               HorizontalAlignment="Center"
-                                                                               VerticalAlignment="Center" />
-                                                                </Border>
-                                                            </Border>
-
-                                                            <!-- Video thumbnail -->
-                                                            <Border x:Name="ThumbnailOverlay" CornerRadius="11,11,0,0" Visibility="Collapsed">
-                                                                <Border.Background>
-                                                                    <ImageBrush ImageSource="{Binding Thumbnail}" Stretch="UniformToFill" />
-                                                                </Border.Background>
-                                                            </Border>
-
-                                                            <!-- Bottom scrim -->
-                                                            <Border CornerRadius="11,11,0,0" IsHitTestVisible="False">
-                                                                <Border.Background>
-                                                                    <LinearGradientBrush StartPoint="0,0.45" EndPoint="0,1">
-                                                                        <GradientStop Color="#00000000" Offset="0" />
-                                                                        <GradientStop Color="#80000000" Offset="1" />
-                                                                    </LinearGradientBrush>
-                                                                </Border.Background>
-                                                            </Border>
-
-                                                            <!-- Type badge -->
-                                                            <Border Background="#B012121A"
-                                                                    BorderBrush="#26FFFFFF"
-                                                                    BorderThickness="1"
-                                                                    CornerRadius="6"
-                                                                    Padding="7,3"
-                                                                    HorizontalAlignment="Left"
-                                                                    VerticalAlignment="Top"
-                                                                    Margin="9">
-                                                                <TextBlock Text="{Binding TypeBadge}" FontSize="9.5" FontWeight="SemiBold" Foreground="#EAEAF2" />
-                                                            </Border>
-
-                                                            <!-- Active badge -->
-                                                            <Border x:Name="ActiveBadge"
-                                                                    Background="{StaticResource AccentBrush}"
-                                                                    CornerRadius="6"
-                                                                    Padding="7,3"
-                                                                    HorizontalAlignment="Left"
-                                                                    VerticalAlignment="Bottom"
-                                                                    Margin="9"
-                                                                    Visibility="Collapsed">
-                                                                <StackPanel Orientation="Horizontal">
-                                                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE73E;" FontSize="9" FontWeight="Bold" Foreground="{StaticResource AccentTextBrush}" VerticalAlignment="Center" Margin="0,0,5,0" />
-                                                                    <TextBlock Text="АКТИВНО" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource AccentTextBrush}" />
-                                                                </StackPanel>
-                                                            </Border>
-
-                                                            <!-- Actions: Favorite, Rename, Delete -->
-                                                            <StackPanel Orientation="Horizontal"
-                                                                        HorizontalAlignment="Right"
-                                                                        VerticalAlignment="Top"
-                                                                        Margin="8">
-                                                                <Button x:Name="FavoriteButton"
-                                                                        Style="{StaticResource CardFavoriteButtonStyle}"
-                                                                        Content="&#xE734;"
-                                                                        ToolTip="Добавить в избранное"
-                                                                        Opacity="0"
-                                                                        Click="OnToggleFavoriteClick" />
-                                                                <Button x:Name="RenameButton"
-                                                                        Style="{StaticResource CardEditButtonStyle}"
-                                                                        Content="&#xE70F;"
-                                                                        ToolTip="Переименовать"
-                                                                        Margin="6,0,0,0"
-                                                                        Opacity="0"
-                                                                        Click="OnRenameWallpaperClick" />
-                                                                <Button x:Name="DeleteButton"
-                                                                        Style="{StaticResource CardDeleteButtonStyle}"
-                                                                        Content="&#xE74D;"
-                                                                        ToolTip="Удалить обои"
-                                                                        Margin="6,0,0,0"
-                                                                        Opacity="0"
-                                                                        Click="OnRemoveWallpaperClick" />
-                                                            </StackPanel>
-                                                        </Grid>
-
-                                                        <!-- Meta -->
-                                                        <StackPanel Grid.Row="1" Margin="13,10,13,12">
-                                                            <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
-                                                            <TextBlock Text="{Binding Subtitle}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
-                                                        </StackPanel>
-                                                    </Grid>
-                                                </Border>
-
-                                                <!-- Hover highlight -->
-                                                <Border x:Name="HoverRing"
-                                                        CornerRadius="12"
-                                                        BorderThickness="1"
-                                                        BorderBrush="#40FFFFFF"
-                                                        Background="#07FFFFFF"
-                                                        Opacity="0"
-                                                        IsHitTestVisible="False" />
-
-                                                <!-- Selected highlight (lightweight frame, no DropShadowEffect) -->
-                                                <Border x:Name="SelectedRing"
-                                                        CornerRadius="12"
-                                                        BorderThickness="2"
-                                                        BorderBrush="{StaticResource AccentBrush}"
-                                                        Visibility="Collapsed"
-                                                        IsHitTestVisible="False" />
-                                            </Grid>
-
-                                            <DataTemplate.Triggers>
-                                                <DataTrigger Binding="{Binding IsBuiltIn}" Value="True">
-                                                    <Setter TargetName="RenameButton" Property="Visibility" Value="Collapsed" />
-                                                    <Setter TargetName="DeleteButton" Property="Visibility" Value="Collapsed" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding Kind}" Value="Html">
-                                                    <Setter TargetName="PreviewGlyph" Property="Text" Value="&#xE774;" />
-                                                    <Setter TargetName="FallbackPreview" Property="Background">
-                                                        <Setter.Value>
-                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                                <GradientStop Color="#0D3B3E" Offset="0" />
-                                                                <GradientStop Color="#1A2C50" Offset="1" />
-                                                            </LinearGradientBrush>
-                                                        </Setter.Value>
-                                                    </Setter>
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding Kind}" Value="Photo">
-                                                    <Setter TargetName="PreviewGlyph" Property="Text" Value="&#xEB9F;" />
-                                                    <Setter TargetName="FallbackPreview" Property="Background">
-                                                        <Setter.Value>
-                                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                                <GradientStop Color="#2B1E4A" Offset="0" />
-                                                                <GradientStop Color="#12304D" Offset="1" />
-                                                            </LinearGradientBrush>
-                                                        </Setter.Value>
-                                                    </Setter>
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding HasThumbnail}" Value="True">
-                                                    <Setter TargetName="ThumbnailOverlay" Property="Visibility" Value="Visible" />
-                                                    <Setter TargetName="GenericPreviewIcon" Property="Visibility" Value="Collapsed" />
-                                                </DataTrigger>
-
-                                                <!-- Favorite: star stays visible (base opacity 1) -->
-                                                <DataTrigger Binding="{Binding IsFavorite}" Value="True">
-                                                    <Setter TargetName="FavoriteButton" Property="Content" Value="&#xE735;" />
-                                                    <Setter TargetName="FavoriteButton" Property="Foreground" Value="#FACC15" />
-                                                    <Setter TargetName="FavoriteButton" Property="ToolTip" Value="Убрать из избранного" />
-                                                    <Setter TargetName="FavoriteButton" Property="Opacity" Value="1" />
-                                                </DataTrigger>
-
-                                                <!-- Selected: instant accent ring -->
-                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                    <Setter TargetName="ActiveBadge" Property="Visibility" Value="Visible" />
-                                                    <Setter TargetName="SelectedRing" Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-
-                                                <!-- Hover: instant border highlight + show actions (zero lag) -->
-                                                <Trigger SourceName="CardRoot" Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="CardBorder" Property="Background" Value="{StaticResource CardHoverBrush}" />
-                                                    <Setter TargetName="HoverRing" Property="Opacity" Value="1" />
-                                                    <Setter TargetName="FavoriteButton" Property="Opacity" Value="1" />
-                                                    <Setter TargetName="RenameButton" Property="Opacity" Value="1" />
-                                                    <Setter TargetName="DeleteButton" Property="Opacity" Value="1" />
-                                                </Trigger>
-                                            </DataTemplate.Triggers>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
                                 <!-- Empty state -->
@@ -581,8 +899,8 @@
                                     <Border Width="56" Height="56" CornerRadius="28" Background="#10FFFFFF" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" Margin="0,0,0,14">
                                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" FontSize="22" Foreground="{StaticResource TextTertiaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
-                                    <TextBlock Text="Ничего не найдено" FontSize="15.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" />
-                                    <TextBlock Text="Измените запрос или выберите другой фильтр" FontSize="12.5" Foreground="{StaticResource TextTertiaryBrush}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                                    <TextBlock Text="{DynamicResource Str_Lib_EmptyTitle}" FontSize="15.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{DynamicResource Str_Lib_EmptySub}" FontSize="12.5" Foreground="{StaticResource TextTertiaryBrush}" HorizontalAlignment="Center" Margin="0,4,0,0" />
                                 </StackPanel>
                             </Grid>
                         </ScrollViewer>
@@ -598,9 +916,14 @@
 
                         <!-- Header -->
                         <Grid Grid.Row="0" Margin="0,0,12,18">
-                            <StackPanel VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="Мастерская"
+                                    <TextBlock Text="{DynamicResource Str_Ws_Title}"
                                                FontFamily="{StaticResource DisplayFontFamily}"
                                                FontSize="28"
                                                FontWeight="SemiBold"
@@ -620,34 +943,47 @@
                                     </Border>
                                 </StackPanel>
                                 <TextBlock x:Name="WorkshopSubtitleText"
-                                           Text="Каталог обоев с установкой в один клик"
+                                           Text="{DynamicResource Str_Ws_SubtitleDefault}"
                                            FontSize="13"
                                            Foreground="{StaticResource TextSecondaryBrush}"
                                            Margin="0,4,0,0" />
                             </StackPanel>
 
-                            <Button x:Name="RefreshWorkshopButton"
-                                    Style="{StaticResource SecondaryButtonStyle}"
-                                    HorizontalAlignment="Right"
-                                    VerticalAlignment="Center"
-                                    Click="OnRefreshWorkshopClick">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE72C;" FontSize="12.5" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="Обновить каталог" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
+                            <StackPanel Grid.Column="1"
+                                        Orientation="Horizontal"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center">
+                                <Button x:Name="SuggestWallpaperButton"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Margin="0,0,10,0"
+                                        Click="OnSuggestWallpaperClick">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE710;" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{DynamicResource Str_Ws_SuggestBtn}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+
+                                <Button x:Name="RefreshWorkshopButton"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Click="OnRefreshWorkshopClick">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE72C;" FontSize="12.5" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{DynamicResource Str_Ws_RefreshBtn}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
                         </Grid>
 
                         <!-- Category filter bar -->
                         <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Margin="0,0,12,18">
                             <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="WsFilterAll" GroupName="WorkshopFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Margin="0,0,0,0" Content="Все" Tag="Все" IsChecked="True" Checked="OnWorkshopFilterChanged" />
-                                <RadioButton GroupName="WorkshopFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="Аниме" Tag="Аниме" Checked="OnWorkshopFilterChanged" />
-                                <RadioButton GroupName="WorkshopFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="Природа" Tag="Природа" Checked="OnWorkshopFilterChanged" />
-                                <RadioButton GroupName="WorkshopFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="Киберпанк" Tag="Киберпанк" Checked="OnWorkshopFilterChanged" />
-                                <RadioButton GroupName="WorkshopFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="Минимализм" Tag="Минимализм" Checked="OnWorkshopFilterChanged" />
-                                <RadioButton GroupName="WorkshopFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="Космос" Tag="Космос" Checked="OnWorkshopFilterChanged" />
-                                <RadioButton GroupName="WorkshopFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="Абстракция" Tag="Абстракция" Checked="OnWorkshopFilterChanged" />
+                                <RadioButton x:Name="WsFilterAll" GroupName="WorkshopFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Margin="0,0,0,0" Content="{DynamicResource Str_WsCat_All}" Tag="Все" IsChecked="True" Checked="OnWorkshopFilterChanged" />
+                                <RadioButton GroupName="WorkshopFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="{DynamicResource Str_WsCat_Anime}" Tag="Аниме" Checked="OnWorkshopFilterChanged" />
+                                <RadioButton GroupName="WorkshopFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="{DynamicResource Str_WsCat_Nature}" Tag="Природа" Checked="OnWorkshopFilterChanged" />
+                                <RadioButton GroupName="WorkshopFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="{DynamicResource Str_WsCat_Cyberpunk}" Tag="Киберпанк" Checked="OnWorkshopFilterChanged" />
+                                <RadioButton GroupName="WorkshopFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="{DynamicResource Str_WsCat_Minimalism}" Tag="Минимализм" Checked="OnWorkshopFilterChanged" />
+                                <RadioButton GroupName="WorkshopFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="{DynamicResource Str_WsCat_Space}" Tag="Космос" Checked="OnWorkshopFilterChanged" />
+                                <RadioButton GroupName="WorkshopFilter" Style="{StaticResource FilterChipRadioButtonStyle}" Content="{DynamicResource Str_WsCat_Abstract}" Tag="Абстракция" Checked="OnWorkshopFilterChanged" />
                             </StackPanel>
                         </ScrollViewer>
 
@@ -796,7 +1132,7 @@
                                             VerticalAlignment="Top"
                                             Margin="0,64,0,0"
                                             Visibility="Collapsed">
-                                    <TextBlock Text="В этой категории пока нет обоев" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{DynamicResource Str_Ws_Empty}" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Grid>
                         </ScrollViewer>
@@ -809,18 +1145,18 @@
                                   Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">
                         <StackPanel MaxWidth="920" Margin="0,0,12,28" HorizontalAlignment="Stretch">
-                            <TextBlock Text="Настройки"
+                            <TextBlock Text="{DynamicResource Str_Set_Title}"
                                        FontFamily="{StaticResource DisplayFontFamily}"
                                        FontSize="28"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="Управление воспроизведением и поведением WellPaper"
+                            <TextBlock Text="{DynamicResource Str_Set_Subtitle}"
                                        FontSize="13"
                                        Foreground="{StaticResource TextSecondaryBrush}"
                                        Margin="0,4,0,4" />
 
                             <!-- ======== Playback ======== -->
-                            <TextBlock Text="Воспроизведение" Style="{StaticResource SectionHeaderTextStyle}" />
+                            <TextBlock Text="{DynamicResource Str_Set_SecPlayback}" Style="{StaticResource SectionHeaderTextStyle}" />
 
                             <!-- Volume -->
                             <Border Style="{StaticResource SettingsCardStyle}">
@@ -829,12 +1165,12 @@
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,140,0">
                                             <TextBlock Style="{StaticResource SettingsIconStyle}" Text="&#xE767;" />
                                             <StackPanel>
-                                                <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="Громкость видео" />
-                                                <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="По умолчанию видео воспроизводится без звука" />
+                                                <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="{DynamicResource Str_Set_VolTitle}" />
+                                                <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="{DynamicResource Str_Set_VolDesc}" />
                                             </StackPanel>
                                         </StackPanel>
                                         <Border Style="{StaticResource ValuePillStyle}">
-                                            <TextBlock x:Name="VolumeValueText" Text="0% (без звука)" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                            <TextBlock x:Name="VolumeValueText" Text="{DynamicResource Str_Set_VolMuted}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
                                         </Border>
                                     </Grid>
                                     <Slider x:Name="VolumeSlider" Style="{StaticResource Win11SliderStyle}" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Margin="33,0,0,0" ValueChanged="OnVolumeSliderChanged" />
@@ -848,12 +1184,12 @@
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,140,0">
                                             <TextBlock Style="{StaticResource SettingsIconStyle}" Text="&#xEC4A;" />
                                             <StackPanel>
-                                                <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="Скорость видео" />
-                                                <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="Скорость воспроизведения видео-обоев (0.25× – 2.0×)" />
+                                                <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="{DynamicResource Str_Set_SpeedTitle}" />
+                                                <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="{DynamicResource Str_Set_SpeedDesc}" />
                                             </StackPanel>
                                         </StackPanel>
                                         <Border Style="{StaticResource ValuePillStyle}">
-                                            <TextBlock x:Name="SpeedValueText" Text="1.00× (обычная)" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                            <TextBlock x:Name="SpeedValueText" Text="1.00×" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
                                         </Border>
                                     </Grid>
                                     <Slider x:Name="PlaybackSpeedSlider" Style="{StaticResource Win11SliderStyle}" Minimum="0.25" Maximum="2.0" TickFrequency="0.05" IsSnapToTickEnabled="True" Margin="33,0,0,0" ValueChanged="OnPlaybackSpeedSliderChanged" />
@@ -866,15 +1202,15 @@
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                                         <TextBlock Style="{StaticResource SettingsIconStyle}" Text="&#xE799;" />
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="Режим заполнения" />
-                                            <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="Как видео-обои масштабируются под размер экрана" />
+                                            <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="{DynamicResource Str_Set_FitTitle}" />
+                                            <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="{DynamicResource Str_Set_FitDesc}" />
                                         </StackPanel>
                                     </StackPanel>
                                     <Border Background="{StaticResource SurfaceSunkenBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="3" Margin="33,0,0,0">
                                         <UniformGrid Columns="3">
-                                            <RadioButton x:Name="FitCoverRadio" GroupName="VideoFitMode" Style="{StaticResource SegmentedOptionStyle}" Content="Заполнить экран" Tag="Cover" Checked="OnFitModeChanged" />
-                                            <RadioButton x:Name="FitContainRadio" GroupName="VideoFitMode" Style="{StaticResource SegmentedOptionStyle}" Content="Вместить целиком" Tag="Contain" Checked="OnFitModeChanged" />
-                                            <RadioButton x:Name="FitFillRadio" GroupName="VideoFitMode" Style="{StaticResource SegmentedOptionStyle}" Content="Растянуть" Tag="Fill" Checked="OnFitModeChanged" />
+                                            <RadioButton x:Name="FitCoverRadio" GroupName="VideoFitMode" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_FitCover}" Tag="Cover" Checked="OnFitModeChanged" />
+                                            <RadioButton x:Name="FitContainRadio" GroupName="VideoFitMode" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_FitContain}" Tag="Contain" Checked="OnFitModeChanged" />
+                                            <RadioButton x:Name="FitFillRadio" GroupName="VideoFitMode" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_FitFill}" Tag="Fill" Checked="OnFitModeChanged" />
                                         </UniformGrid>
                                     </Border>
                                 </StackPanel>
@@ -886,17 +1222,17 @@
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                                         <TextBlock Style="{StaticResource SettingsIconStyle}" Text="&#xEB9F;" />
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="Живое фото (Live Photo)" />
-                                            <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="2.5D-параллакс за курсором и атмосферный эффект поверх картинок (.jpg, .png, .webp)" />
+                                            <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="{DynamicResource Str_Set_PhotoTitle}" />
+                                            <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="{DynamicResource Str_Set_PhotoDesc}" />
                                         </StackPanel>
                                     </StackPanel>
                                     <Border Background="{StaticResource SurfaceSunkenBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="3" Margin="33,0,0,0">
                                         <UniformGrid Columns="5">
-                                            <RadioButton x:Name="PhotoEffectNoneRadio" GroupName="LivePhotoEffect" Style="{StaticResource SegmentedOptionStyle}" Content="Без эффекта" Tag="None" Checked="OnPhotoEffectChanged" />
-                                            <RadioButton x:Name="PhotoEffectParticlesRadio" GroupName="LivePhotoEffect" Style="{StaticResource SegmentedOptionStyle}" Content="Частицы" Tag="Particles" Checked="OnPhotoEffectChanged" />
-                                            <RadioButton x:Name="PhotoEffectSnowRadio" GroupName="LivePhotoEffect" Style="{StaticResource SegmentedOptionStyle}" Content="Снег" Tag="Snow" Checked="OnPhotoEffectChanged" />
-                                            <RadioButton x:Name="PhotoEffectRainRadio" GroupName="LivePhotoEffect" Style="{StaticResource SegmentedOptionStyle}" Content="Дождь" Tag="Rain" Checked="OnPhotoEffectChanged" />
-                                            <RadioButton x:Name="PhotoEffectSparksRadio" GroupName="LivePhotoEffect" Style="{StaticResource SegmentedOptionStyle}" Content="Искры" Tag="Sparks" Checked="OnPhotoEffectChanged" />
+                                            <RadioButton x:Name="PhotoEffectNoneRadio" GroupName="LivePhotoEffect" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_PhotoNone}" Tag="None" Checked="OnPhotoEffectChanged" />
+                                            <RadioButton x:Name="PhotoEffectParticlesRadio" GroupName="LivePhotoEffect" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_PhotoParticles}" Tag="Particles" Checked="OnPhotoEffectChanged" />
+                                            <RadioButton x:Name="PhotoEffectSnowRadio" GroupName="LivePhotoEffect" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_PhotoSnow}" Tag="Snow" Checked="OnPhotoEffectChanged" />
+                                            <RadioButton x:Name="PhotoEffectRainRadio" GroupName="LivePhotoEffect" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_PhotoRain}" Tag="Rain" Checked="OnPhotoEffectChanged" />
+                                            <RadioButton x:Name="PhotoEffectSparksRadio" GroupName="LivePhotoEffect" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_PhotoSparks}" Tag="Sparks" Checked="OnPhotoEffectChanged" />
                                         </UniformGrid>
                                     </Border>
                                 </StackPanel>
@@ -909,14 +1245,14 @@
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,110,0">
                                             <TextBlock Style="{StaticResource SettingsIconStyle}" Text="&#xE790;" />
                                             <StackPanel>
-                                                <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="Коррекция изображения" />
-                                                <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="Применяется в реальном времени через CSS-фильтры" />
+                                                <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="{DynamicResource Str_Set_AdjTitle}" />
+                                                <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="{DynamicResource Str_Set_AdjDesc}" />
                                             </StackPanel>
                                         </StackPanel>
                                         <Button Style="{StaticResource SecondaryButtonStyle}" FontSize="12" Padding="12,5" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnResetFiltersClick">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE72C;" FontSize="11" Margin="0,0,7,0" VerticalAlignment="Center" />
-                                                <TextBlock Text="Сбросить" VerticalAlignment="Center" />
+                                                <TextBlock Text="{DynamicResource Str_Btn_Reset}" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </Button>
                                     </Grid>
@@ -924,28 +1260,28 @@
                                     <UniformGrid Columns="2" Margin="33,0,0,0">
                                         <StackPanel Margin="0,0,16,12">
                                             <DockPanel Margin="0,0,0,2">
-                                                <TextBlock Text="Яркость" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                <TextBlock Text="{DynamicResource Str_Set_Brightness}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
                                                 <TextBlock x:Name="BrightnessValueText" Text="100%" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Right" />
                                             </DockPanel>
                                             <Slider x:Name="BrightnessSlider" Style="{StaticResource Win11SliderStyle}" Minimum="50" Maximum="150" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnImageFilterSliderChanged" />
                                         </StackPanel>
                                         <StackPanel Margin="16,0,0,12">
                                             <DockPanel Margin="0,0,0,2">
-                                                <TextBlock Text="Контрастность" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                <TextBlock Text="{DynamicResource Str_Set_Contrast}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
                                                 <TextBlock x:Name="ContrastValueText" Text="100%" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Right" />
                                             </DockPanel>
                                             <Slider x:Name="ContrastSlider" Style="{StaticResource Win11SliderStyle}" Minimum="50" Maximum="150" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnImageFilterSliderChanged" />
                                         </StackPanel>
                                         <StackPanel Margin="0,0,16,0">
                                             <DockPanel Margin="0,0,0,2">
-                                                <TextBlock Text="Насыщенность" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                <TextBlock Text="{DynamicResource Str_Set_Saturation}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
                                                 <TextBlock x:Name="SaturationValueText" Text="100%" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Right" />
                                             </DockPanel>
                                             <Slider x:Name="SaturationSlider" Style="{StaticResource Win11SliderStyle}" Minimum="0" Maximum="200" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnImageFilterSliderChanged" />
                                         </StackPanel>
                                         <StackPanel Margin="16,0,0,0">
                                             <DockPanel Margin="0,0,0,2">
-                                                <TextBlock Text="Размытие (Blur)" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                <TextBlock Text="{DynamicResource Str_Set_Blur}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
                                                 <TextBlock x:Name="BlurValueText" Text="0 px" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Right" />
                                             </DockPanel>
                                             <Slider x:Name="BlurSlider" Style="{StaticResource Win11SliderStyle}" Minimum="0" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="OnImageFilterSliderChanged" />
@@ -955,7 +1291,7 @@
                             </Border>
 
                             <!-- ======== Playlist ======== -->
-                            <TextBlock Text="Плейлист" Style="{StaticResource SectionHeaderTextStyle}" />
+                            <TextBlock Text="{DynamicResource Str_Set_SecPlaylist}" Style="{StaticResource SectionHeaderTextStyle}" />
 
                             <Border Style="{StaticResource SettingsCardStyle}">
                                 <StackPanel>
@@ -963,29 +1299,29 @@
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,64,0">
                                             <TextBlock Style="{StaticResource SettingsIconStyle}" Text="&#xE895;" />
                                             <StackPanel>
-                                                <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="Автосмена обоев" />
-                                                <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="Автоматически переключать обои по расписанию" />
+                                                <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="{DynamicResource Str_Set_RotateTitle}" />
+                                                <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="{DynamicResource Str_Set_RotateDesc}" />
                                             </StackPanel>
                                         </StackPanel>
                                         <CheckBox x:Name="AutoRotateToggle" Style="{StaticResource Win11ToggleSwitchStyle}" HorizontalAlignment="Right" Checked="OnAutoRotateSettingsChanged" Unchecked="OnAutoRotateSettingsChanged" />
                                     </Grid>
 
                                     <StackPanel x:Name="AutoRotateOptionsPanel" Margin="33,14,0,0">
-                                        <TextBlock Text="Интервал" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" />
+                                        <TextBlock Text="{DynamicResource Str_Set_RotateInterval}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" />
                                         <Border Background="{StaticResource SurfaceSunkenBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="3" Margin="0,0,0,12">
                                             <UniformGrid Columns="4">
-                                                <RadioButton x:Name="Rotate15mRadio" GroupName="RotationInterval" Style="{StaticResource SegmentedOptionStyle}" Content="15 минут" Tag="Minutes15" Checked="OnAutoRotateSettingsChanged" />
-                                                <RadioButton x:Name="Rotate30mRadio" GroupName="RotationInterval" Style="{StaticResource SegmentedOptionStyle}" Content="30 минут" Tag="Minutes30" Checked="OnAutoRotateSettingsChanged" />
-                                                <RadioButton x:Name="Rotate1hRadio" GroupName="RotationInterval" Style="{StaticResource SegmentedOptionStyle}" Content="1 час" Tag="Hour1" Checked="OnAutoRotateSettingsChanged" />
-                                                <RadioButton x:Name="RotateStartupRadio" GroupName="RotationInterval" Style="{StaticResource SegmentedOptionStyle}" Content="При запуске" Tag="OnStartup" Checked="OnAutoRotateSettingsChanged" />
+                                                <RadioButton x:Name="Rotate15mRadio" GroupName="RotationInterval" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_Rotate15m}" Tag="Minutes15" Checked="OnAutoRotateSettingsChanged" />
+                                                <RadioButton x:Name="Rotate30mRadio" GroupName="RotationInterval" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_Rotate30m}" Tag="Minutes30" Checked="OnAutoRotateSettingsChanged" />
+                                                <RadioButton x:Name="Rotate1hRadio" GroupName="RotationInterval" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_Rotate1h}" Tag="Hour1" Checked="OnAutoRotateSettingsChanged" />
+                                                <RadioButton x:Name="RotateStartupRadio" GroupName="RotationInterval" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_RotateStartup}" Tag="OnStartup" Checked="OnAutoRotateSettingsChanged" />
                                             </UniformGrid>
                                         </Border>
 
-                                        <TextBlock Text="Источник" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" />
+                                        <TextBlock Text="{DynamicResource Str_Set_RotateSource}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,6" />
                                         <Border Background="{StaticResource SurfaceSunkenBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="3">
                                             <UniformGrid Columns="2">
-                                                <RadioButton x:Name="RotateFavoritesRadio" GroupName="RotationSource" Style="{StaticResource SegmentedOptionStyle}" Content="Только избранное" Tag="FavoritesOnly" Checked="OnAutoRotateSettingsChanged" />
-                                                <RadioButton x:Name="RotateAllRadio" GroupName="RotationSource" Style="{StaticResource SegmentedOptionStyle}" Content="Вся библиотека" Tag="AllLibrary" Checked="OnAutoRotateSettingsChanged" />
+                                                <RadioButton x:Name="RotateFavoritesRadio" GroupName="RotationSource" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_RotateFavs}" Tag="FavoritesOnly" Checked="OnAutoRotateSettingsChanged" />
+                                                <RadioButton x:Name="RotateAllRadio" GroupName="RotationSource" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_RotateAll}" Tag="AllLibrary" Checked="OnAutoRotateSettingsChanged" />
                                             </UniformGrid>
                                         </Border>
                                     </StackPanel>
@@ -993,7 +1329,7 @@
                             </Border>
 
                             <!-- ======== Performance ======== -->
-                            <TextBlock Text="Производительность и энергосбережение" Style="{StaticResource SectionHeaderTextStyle}" />
+                            <TextBlock Text="{DynamicResource Str_Set_SecPerf}" Style="{StaticResource SectionHeaderTextStyle}" />
 
                             <Border Style="{StaticResource SettingsCardStyle}">
                                 <StackPanel>
@@ -1001,8 +1337,8 @@
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,64,0">
                                             <TextBlock Style="{StaticResource SettingsIconStyle}" Text="&#xE7FC;" />
                                             <StackPanel>
-                                                <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="Автопауза в полноэкранных приложениях и играх" />
-                                                <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="Обои автоматически ставятся на паузу, чтобы не нагружать ПК" />
+                                                <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="{DynamicResource Str_Set_AutoPauseTitle}" />
+                                                <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="{DynamicResource Str_Set_AutoPauseDesc}" />
                                             </StackPanel>
                                         </StackPanel>
                                         <CheckBox x:Name="AutoPauseToggle" Style="{StaticResource Win11ToggleSwitchStyle}" HorizontalAlignment="Right" Checked="OnAutoPauseChanged" Unchecked="OnAutoPauseChanged" />
@@ -1014,8 +1350,8 @@
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,64,0">
                                             <TextBlock Style="{StaticResource SettingsIconStyle}" Text="&#xE950;" />
                                             <StackPanel>
-                                                <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="Глубокая экономия ОЗУ в играх" />
-                                                <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="Усыпляет WebView2 во время игр, освобождая оперативную память и ГП" />
+                                                <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="{DynamicResource Str_Set_DeepGameTitle}" />
+                                                <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="{DynamicResource Str_Set_DeepGameDesc}" />
                                             </StackPanel>
                                         </StackPanel>
                                         <CheckBox x:Name="DeepGameModeToggle" Style="{StaticResource Win11ToggleSwitchStyle}" HorizontalAlignment="Right" Checked="OnDeepGameModeChanged" Unchecked="OnDeepGameModeChanged" />
@@ -1028,14 +1364,14 @@
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
                                         <TextBlock Style="{StaticResource SettingsIconStyle}" Text="&#xE9D9;" />
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="Лимит кадров встроенных обоев" />
-                                            <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="Снижение до 30 FPS заметно уменьшает нагрузку на GPU и батарею" />
+                                            <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="{DynamicResource Str_Set_FpsTitle}" />
+                                            <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="{DynamicResource Str_Set_FpsDesc}" />
                                         </StackPanel>
                                     </StackPanel>
                                     <Border Background="{StaticResource SurfaceSunkenBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="3" Margin="33,0,0,0">
                                         <UniformGrid Columns="2">
-                                            <RadioButton x:Name="Fps30Radio" GroupName="BuiltInFpsLimit" Style="{StaticResource SegmentedOptionStyle}" Content="30 FPS (экономия)" Tag="30" Checked="OnBuiltInFpsLimitChanged" />
-                                            <RadioButton x:Name="Fps60Radio" GroupName="BuiltInFpsLimit" Style="{StaticResource SegmentedOptionStyle}" Content="60 FPS (плавно)" Tag="60" Checked="OnBuiltInFpsLimitChanged" />
+                                            <RadioButton x:Name="Fps30Radio" GroupName="BuiltInFpsLimit" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_Fps30}" Tag="30" Checked="OnBuiltInFpsLimitChanged" />
+                                            <RadioButton x:Name="Fps60Radio" GroupName="BuiltInFpsLimit" Style="{StaticResource SegmentedOptionStyle}" Content="{DynamicResource Str_Set_Fps60}" Tag="60" Checked="OnBuiltInFpsLimitChanged" />
                                         </UniformGrid>
                                     </Border>
                                 </StackPanel>
@@ -1046,8 +1382,8 @@
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,64,0">
                                         <TextBlock Style="{StaticResource SettingsIconStyle}" Text="&#xE83F;" />
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="Пауза при работе от батареи" />
-                                            <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="Приостанавливает обои, когда ноутбук не подключён к сети" />
+                                            <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="{DynamicResource Str_Set_BatteryTitle}" />
+                                            <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="{DynamicResource Str_Set_BatteryDesc}" />
                                         </StackPanel>
                                     </StackPanel>
                                     <CheckBox x:Name="PauseOnBatteryToggle" Style="{StaticResource Win11ToggleSwitchStyle}" HorizontalAlignment="Right" Checked="OnPauseOnBatteryChanged" Unchecked="OnPauseOnBatteryChanged" />
@@ -1055,15 +1391,40 @@
                             </Border>
 
                             <!-- ======== System ======== -->
-                            <TextBlock Text="Система" Style="{StaticResource SectionHeaderTextStyle}" />
+                            <TextBlock Text="{DynamicResource Str_Set_SecSystem}" Style="{StaticResource SectionHeaderTextStyle}" />
+
+                            <!-- Language switcher -->
+                            <Border Style="{StaticResource SettingsCardStyle}">
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,220,0">
+                                        <TextBlock Style="{StaticResource SettingsIconStyle}" Text="&#xF2B7;" />
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="{DynamicResource Str_Set_LangTitle}" />
+                                            <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="{DynamicResource Str_Set_LangDesc}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <Border Background="{StaticResource SurfaceSunkenBrush}"
+                                            BorderBrush="{StaticResource BorderSubtleBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="3"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center">
+                                        <UniformGrid Columns="2" MinWidth="190">
+                                            <RadioButton x:Name="LangRuRadio" GroupName="UiLanguage" Style="{StaticResource SegmentedOptionStyle}" Content="Русский" Tag="ru" Checked="OnLanguageChanged" />
+                                            <RadioButton x:Name="LangEnRadio" GroupName="UiLanguage" Style="{StaticResource SegmentedOptionStyle}" Content="English" Tag="en" Checked="OnLanguageChanged" />
+                                        </UniformGrid>
+                                    </Border>
+                                </Grid>
+                            </Border>
 
                             <Border Style="{StaticResource SettingsCardStyle}">
                                 <Grid>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,64,0">
                                         <TextBlock Style="{StaticResource SettingsIconStyle}" Text="&#xE7E8;" />
                                         <StackPanel>
-                                            <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="Запускать вместе с Windows" />
-                                            <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="Сворачивается в системный трей при входе в систему" />
+                                            <TextBlock Style="{StaticResource SettingsTitleTextStyle}" Text="{DynamicResource Str_Set_StartupTitle}" />
+                                            <TextBlock Style="{StaticResource SettingsDescriptionTextStyle}" Text="{DynamicResource Str_Set_StartupDesc}" />
                                         </StackPanel>
                                     </StackPanel>
                                     <CheckBox x:Name="StartWithWindowsToggle" Style="{StaticResource Win11ToggleSwitchStyle}" HorizontalAlignment="Right" Checked="OnStartWithWindowsChanged" Unchecked="OnStartWithWindowsChanged" />
@@ -1071,7 +1432,7 @@
                             </Border>
 
                             <!-- ======== About ======== -->
-                            <TextBlock Text="О приложении" Style="{StaticResource SectionHeaderTextStyle}" />
+                            <TextBlock Text="{DynamicResource Str_Set_SecAbout}" Style="{StaticResource SectionHeaderTextStyle}" />
 
                             <Border BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="12" Padding="22,20" ClipToBounds="True">
                                 <Border.Background>
@@ -1106,7 +1467,7 @@
                                                    FontSize="20"
                                                    FontWeight="SemiBold"
                                                    Foreground="{StaticResource TextPrimaryBrush}" />
-                                        <TextBlock Text="Живые обои для рабочего стола Windows"
+                                        <TextBlock Text="{DynamicResource Str_About_Subtitle}"
                                                    FontSize="12.5"
                                                    Foreground="{StaticResource TextSecondaryBrush}"
                                                    Margin="0,3,0,12" />
@@ -1115,14 +1476,14 @@
                                             <Border Background="{StaticResource AccentSubtleBrush}" BorderBrush="#6660CDFF" BorderThickness="1" CornerRadius="12" Padding="10,4" Margin="0,0,8,6">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE946;" FontSize="11" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                                    <TextBlock Text="Версия 1.1" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+                                                    <TextBlock x:Name="AboutVersionBadgeText" Text="v1.2.1" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
                                                 </StackPanel>
                                             </Border>
                                             <Border Background="#12FFFFFF" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="12" Padding="10,4" Margin="0,0,8,6">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE77B;" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
                                                     <TextBlock FontSize="12" Foreground="{StaticResource TextSecondaryBrush}">
-                                                        <Run Text="Разработчик:" />
+                                                        <Run Text="{DynamicResource Str_About_DevLabel}" />
                                                         <Run Text="wellyeah" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
                                                     </TextBlock>
                                                 </StackPanel>
@@ -1137,7 +1498,7 @@
 
                                         <Border Height="1" Background="{StaticResource BorderSubtleBrush}" Margin="0,10,0,10" />
 
-                                        <TextBlock Text="Закрытие на крестик (×) сворачивает окно в трей — обои продолжают работать."
+                                        <TextBlock Text="{DynamicResource Str_About_TrayHint}"
                                                    FontSize="12"
                                                    Foreground="{StaticResource TextSecondaryBrush}"
                                                    TextWrapping="Wrap" />
@@ -1146,10 +1507,66 @@
                                                    Foreground="{StaticResource TextTertiaryBrush}"
                                                    Margin="0,4,0,0"
                                                    TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="© 2026 wellyeah. Все права защищены."
+                                        <TextBlock Text="{DynamicResource Str_About_Copyright}"
                                                    FontSize="11"
                                                    Foreground="{StaticResource TextTertiaryBrush}"
                                                    Margin="0,8,0,0" />
+
+                                        <WrapPanel Margin="0,12,0,0">
+                                            <Button x:Name="CheckUpdatesButton"
+                                                    Style="{StaticResource SecondaryButtonStyle}"
+                                                    Padding="12,7"
+                                                    Margin="0,0,12,4"
+                                                    Click="OnCheckUpdatesClick">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE72C;" FontSize="12" Foreground="{StaticResource AccentBrush}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{DynamicResource Str_About_CheckUpdates}" FontSize="12.5" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <TextBlock x:Name="UpdateStatusText"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,0,4"
+                                                       FontSize="12.5"
+                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       TextWrapping="Wrap"
+                                                       Visibility="Collapsed" />
+                                        </WrapPanel>
+
+                                        <WrapPanel Margin="0,10,0,-6">
+                                            <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                    Padding="12,7"
+                                                    Margin="0,0,8,8"
+                                                    Tag="https://t.me/wellyeah_dev"
+                                                    Click="OnAboutLinkClick">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE724;" FontSize="12" Foreground="{StaticResource AccentBrush}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{DynamicResource Str_About_Telegram}" FontSize="12.5" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                    Padding="12,7"
+                                                    Margin="0,0,8,8"
+                                                    Tag="https://wellyeahhh.github.io/"
+                                                    Click="OnAboutLinkClick">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE774;" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{DynamicResource Str_About_Website}" FontSize="12.5" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <Button Style="{StaticResource SecondaryButtonStyle}"
+                                                    Padding="12,7"
+                                                    Margin="0,0,8,8"
+                                                    Tag="https://github.com/wellyeahhh"
+                                                    Click="OnAboutLinkClick">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE943;" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{DynamicResource Str_About_GitHub}" FontSize="12.5" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+                                        </WrapPanel>
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -1163,12 +1580,12 @@
                                   Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">
                         <StackPanel MaxWidth="920" Margin="0,0,12,28" HorizontalAlignment="Stretch">
-                            <TextBlock Text="Инструкция"
+                            <TextBlock Text="{DynamicResource Str_Guide_Title}"
                                        FontFamily="{StaticResource DisplayFontFamily}"
                                        FontSize="28"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource TextPrimaryBrush}" />
-                            <TextBlock Text="Краткое руководство, как получить максимум от WellPaper"
+                            <TextBlock Text="{DynamicResource Str_Guide_Subtitle}"
                                        FontSize="13"
                                        Foreground="{StaticResource TextSecondaryBrush}"
                                        Margin="0,4,0,20" />
@@ -1184,9 +1601,9 @@
                                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE710;" FontSize="18" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1">
-                                        <TextBlock Text="Как добавить свои обои" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                        <TextBlock Text="Нажмите кнопку «Добавить обои» в разделе «Библиотека» или просто перетащите файлы .mp4, .webm, .html, .jpg, .png и .webp из проводника прямо в окно. Картинки автоматически оживают в режиме Live Photo с параллаксом и эффектами, а онлайн-обои доступны во вкладке «Мастерская»." FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0" />
-                                        <TextBlock Text="Совет: наведите на карточку своих обоев, чтобы переименовать её (иконка карандаша), добавить в избранное или удалить." FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                        <TextBlock Text="{DynamicResource Str_Guide_C1Title}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock Text="{DynamicResource Str_Guide_C1Body}" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0" />
+                                        <TextBlock Text="{DynamicResource Str_Guide_C1Tip}" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -1202,9 +1619,9 @@
                                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE714;" FontSize="18" Foreground="#C4B5FD" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1">
-                                        <TextBlock Text="Советы по выбору видео" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                        <TextBlock Text="Лучше всего подходят бесшовные зацикленные видео в формате .mp4 (H.264) или .webm с разрешением 1080p или 4K и соотношением сторон вашего монитора. Короткие циклы по 15–60 секунд дают плавную картинку при минимальной нагрузке на диск и видеокарту." FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0" />
-                                        <TextBlock Text="В настройках можно выбрать режим заполнения (Заполнить, Вместить, Растянуть) и скорость от 0.25× до 2.0×." FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                        <TextBlock Text="{DynamicResource Str_Guide_C2Title}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock Text="{DynamicResource Str_Guide_C2Body}" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0" />
+                                        <TextBlock Text="{DynamicResource Str_Guide_C2Tip}" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -1220,9 +1637,9 @@
                                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7FC;" FontSize="18" Foreground="#6EE7B7" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1">
-                                        <TextBlock Text="Игровой режим и экономия ресурсов" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                        <TextBlock Text="Когда вы запускаете игру или видео на весь экран, WellPaper ставит обои на паузу и усыпляет WebView2 через TrySuspendAsync(), освобождая ОЗУ, ЦП и ГП. При выходе из полноэкранного режима анимация мгновенно возобновляется." FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0" />
-                                        <TextBlock Text="Обои также автоматически засыпают при блокировке экрана (Win+L) и могут ставиться на паузу при работе ноутбука от батареи. Для встроенных сцен доступен лимит 30 FPS." FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                        <TextBlock Text="{DynamicResource Str_Guide_C3Title}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock Text="{DynamicResource Str_Guide_C3Body}" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0" />
+                                        <TextBlock Text="{DynamicResource Str_Guide_C3Tip}" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -1238,9 +1655,9 @@
                                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7E8;" FontSize="18" Foreground="#FCD34D" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1">
-                                        <TextBlock Text="Управление из системного трея" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                        <TextBlock Text="При нажатии на крестик (×) WellPaper не закрывается, а сворачивается в системный трей возле часов — живые обои продолжают работать. Левый клик по иконке (или повторный запуск WellPaper.exe) снова открывает главное окно." FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0" />
-                                        <TextBlock Text="Правый клик по иконке в трее открывает быстрое меню: «Открыть WellPaper», «Пауза / Продолжить» и «Выход»." FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                        <TextBlock Text="{DynamicResource Str_Guide_C4Title}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock Text="{DynamicResource Str_Guide_C4Body}" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0" />
+                                        <TextBlock Text="{DynamicResource Str_Guide_C4Tip}" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -1256,9 +1673,9 @@
                                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE790;" FontSize="18" Foreground="#F9A8D4" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1">
-                                        <TextBlock Text="Коррекция изображения" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                        <TextBlock Text="Если на ярких обоях плохо читаются подписи иконок рабочего стола, откройте «Настройки» → «Коррекция изображения». Уменьшите яркость до 75–85% или добавьте лёгкое размытие (Blur 2–6 px) — изменения применяются мгновенно." FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0" />
-                                        <TextBlock Text="Кнопка «Сбросить» в один клик возвращает исходные значения фильтров." FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                        <TextBlock Text="{DynamicResource Str_Guide_C5Title}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock Text="{DynamicResource Str_Guide_C5Body}" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,5,0,0" />
+                                        <TextBlock Text="{DynamicResource Str_Guide_C5Tip}" FontSize="12" Foreground="{StaticResource TextTertiaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
                                     </StackPanel>
                                 </Grid>
                             </Border>
@@ -1289,13 +1706,13 @@
                                     </Ellipse>
                                     <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE898;" FontSize="30" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Grid>
-                                <TextBlock Text="Отпустите файл, чтобы добавить в WellPaper"
+                                <TextBlock Text="{DynamicResource Str_Drop_Title}"
                                            FontFamily="{StaticResource DisplayFontFamily}"
                                            FontSize="19"
                                            FontWeight="SemiBold"
                                            Foreground="{StaticResource TextPrimaryBrush}"
                                            HorizontalAlignment="Center" />
-                                <TextBlock Text="Поддерживаются .mp4, .webm, .html, .jpg, .png и .webp"
+                                <TextBlock Text="{DynamicResource Str_Drop_Sub}"
                                            FontSize="12.5"
                                            Foreground="{StaticResource TextSecondaryBrush}"
                                            HorizontalAlignment="Center"
@@ -1390,8 +1807,8 @@
                                     <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE70F;" FontSize="17" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Переименование обоев" FontFamily="{StaticResource DisplayFontFamily}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                    <TextBlock Text="Укажите новое название для карточки" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                                    <TextBlock Text="{DynamicResource Str_Rename_Title}" FontFamily="{StaticResource DisplayFontFamily}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <TextBlock Text="{DynamicResource Str_Rename_Sub}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
                                 </StackPanel>
                             </StackPanel>
 
@@ -1403,8 +1820,8 @@
 
                         <Border Grid.Row="1" Background="#1D1D23" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,14,14" Padding="24,16">
                             <UniformGrid Columns="2">
-                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Отмена" Margin="0,0,6,0" Click="OnCancelRenameClick" />
-                                <Button Style="{StaticResource AccentButtonStyle}" Content="Сохранить" Margin="6,0,0,0" Click="OnConfirmRenameClick" />
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="{DynamicResource Str_Btn_Cancel}" Margin="0,0,6,0" Click="OnCancelRenameClick" />
+                                <Button Style="{StaticResource AccentButtonStyle}" Content="{DynamicResource Str_Btn_Save}" Margin="6,0,0,0" Click="OnConfirmRenameClick" />
                             </UniformGrid>
                         </Border>
                     </Grid>
@@ -1449,12 +1866,12 @@
                                     <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74D;" FontSize="17" Foreground="#FF6B6E" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Удаление обоев" FontFamily="{StaticResource DisplayFontFamily}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                    <TextBlock Text="Это действие нельзя отменить" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                                    <TextBlock Text="{DynamicResource Str_Delete_Title}" FontFamily="{StaticResource DisplayFontFamily}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <TextBlock Text="{DynamicResource Str_Delete_Sub}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
                                 </StackPanel>
                             </StackPanel>
 
-                            <TextBlock Text="Вы действительно хотите удалить эти обои?" FontSize="13.5" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                            <TextBlock Text="{DynamicResource Str_Delete_Question}" FontSize="13.5" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
 
                             <Border Background="{StaticResource SurfaceSunkenBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8">
                                 <StackPanel Orientation="Horizontal">
@@ -1467,11 +1884,214 @@
                         <!-- Fluent dialog footer -->
                         <Border Grid.Row="1" Background="#1D1D23" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,14,14" Padding="24,16">
                             <UniformGrid Columns="2">
-                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Отмена" Margin="0,0,6,0" Click="OnCancelDeleteClick" />
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="{DynamicResource Str_Btn_Cancel}" Margin="0,0,6,0" Click="OnCancelDeleteClick" />
                                 <Button Style="{StaticResource DangerButtonStyle}" Margin="6,0,0,0" Click="OnConfirmDeleteClick">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74D;" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                        <TextBlock Text="Удалить" VerticalAlignment="Center" />
+                                        <TextBlock Text="{DynamicResource Str_Btn_Delete}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </UniformGrid>
+                        </Border>
+                    </Grid>
+                </Border>
+            </Border>
+
+            <!-- ======================================================= -->
+            <!--  Suggest Wallpaper Modal                                -->
+            <!-- ======================================================= -->
+            <Border x:Name="SuggestModalOverlay"
+                    Background="#B00A0A0F"
+                    CornerRadius="{Binding CornerRadius, ElementName=RootBorder}"
+                    Visibility="Collapsed"
+                    Opacity="0"
+                    MouseLeftButtonDown="OnSuggestModalBackdropClick">
+                <Border x:Name="SuggestModalCard"
+                        Width="460"
+                        Background="#26262D"
+                        BorderBrush="#30FFFFFF"
+                        BorderThickness="1"
+                        CornerRadius="14"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        RenderTransformOrigin="0.5,0.5"
+                        MouseLeftButtonDown="OnSuggestModalCardMouseDown">
+                    <Border.RenderTransform>
+                        <ScaleTransform x:Name="SuggestModalScale" ScaleX="0.96" ScaleY="0.96" />
+                    </Border.RenderTransform>
+                    <Border.Effect>
+                        <DropShadowEffect Color="Black" BlurRadius="40" ShadowDepth="12" Direction="270" Opacity="0.65" />
+                    </Border.Effect>
+
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Grid.Row="0" Margin="24,24,24,20">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource AccentSubtleBrush}" BorderBrush="#5560CDFF" BorderThickness="1" Margin="0,0,14,0">
+                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE898;" FontSize="17" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{DynamicResource Str_Suggest_Title}" FontFamily="{StaticResource DisplayFontFamily}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <TextBlock Text="{DynamicResource Str_Suggest_Sub}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <TextBlock FontSize="13.5" LineHeight="20" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,18">
+                                <Run Text="{DynamicResource Str_Suggest_P1}" />
+                                <LineBreak />
+                                <LineBreak />
+                                <Run Text="{DynamicResource Str_Suggest_P2}" Foreground="{StaticResource TextSecondaryBrush}" />
+                            </TextBlock>
+
+                            <Button Style="{StaticResource AccentButtonStyle}"
+                                    HorizontalAlignment="Stretch"
+                                    Margin="0,0,0,10"
+                                    Click="OnSendTelegramSuggestClick">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE724;" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{DynamicResource Str_Suggest_Telegram}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Style="{StaticResource SecondaryButtonStyle}"
+                                    HorizontalAlignment="Stretch"
+                                    Click="OnCreateGitHubIssueSuggestClick">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE71B;" FontSize="13" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{DynamicResource Str_Suggest_GitHub}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <!-- Fluent dialog footer -->
+                        <Border Grid.Row="1" Background="#1D1D23" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,14,14" Padding="24,14">
+                            <Button Style="{StaticResource SecondaryButtonStyle}"
+                                    Content="{DynamicResource Str_Btn_Close}"
+                                    HorizontalAlignment="Right"
+                                    MinWidth="110"
+                                    Click="OnCloseSuggestClick" />
+                        </Border>
+                    </Grid>
+                </Border>
+            </Border>
+
+            <!-- ======================================================= -->
+            <!--  Update Available Modal                                 -->
+            <!-- ======================================================= -->
+            <Border x:Name="UpdateModalOverlay"
+                    Background="#B00A0A0F"
+                    CornerRadius="{Binding CornerRadius, ElementName=RootBorder}"
+                    Visibility="Collapsed"
+                    Opacity="0"
+                    MouseLeftButtonDown="OnUpdateModalBackdropClick">
+                <Border x:Name="UpdateModalCard"
+                        Width="480"
+                        Background="#26262D"
+                        BorderBrush="#30FFFFFF"
+                        BorderThickness="1"
+                        CornerRadius="14"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        RenderTransformOrigin="0.5,0.5"
+                        MouseLeftButtonDown="OnUpdateModalCardMouseDown">
+                    <Border.RenderTransform>
+                        <ScaleTransform x:Name="UpdateModalScale" ScaleX="0.96" ScaleY="0.96" />
+                    </Border.RenderTransform>
+                    <Border.Effect>
+                        <DropShadowEffect Color="Black" BlurRadius="40" ShadowDepth="12" Direction="270" Opacity="0.65" />
+                    </Border.Effect>
+
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Grid.Row="0" Margin="24,24,24,18">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource AccentSubtleBrush}" BorderBrush="#5560CDFF" BorderThickness="1" Margin="0,0,14,0">
+                                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE896;" FontSize="17" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="UpdateModalTitleText"
+                                               Text="{DynamicResource Str_Update_TitleDefault}"
+                                               FontFamily="{StaticResource DisplayFontFamily}"
+                                               FontSize="17"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <TextBlock Text="{DynamicResource Str_Update_Sub}"
+                                               FontSize="12"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               Margin="0,2,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <TextBlock Text="{DynamicResource Str_Update_WhatsNew}"
+                                       FontSize="12.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       Margin="0,0,0,6" />
+
+                            <Border Background="{StaticResource SurfaceSunkenBrush}"
+                                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    MaxHeight="220"
+                                    Padding="14,12"
+                                    Margin="0,0,0,14">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <StackPanel x:Name="UpdateModalNotesPanel" />
+                                </ScrollViewer>
+                            </Border>
+
+                            <StackPanel x:Name="UpdateProgressPanel"
+                                        Visibility="Collapsed"
+                                        Margin="0,0,0,12">
+                                <TextBlock x:Name="UpdateProgressText"
+                                           Text="{DynamicResource Str_Update_ProgressZero}"
+                                           FontSize="12.5"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Margin="0,0,0,8" />
+                                <ProgressBar x:Name="UpdateProgressBar"
+                                             Style="{StaticResource Win11ProgressBarStyle}"
+                                             Minimum="0"
+                                             Maximum="100"
+                                             Value="0" />
+                            </StackPanel>
+
+                            <TextBlock x:Name="UpdateModalErrorText"
+                                       Visibility="Collapsed"
+                                       Foreground="#FF6B6E"
+                                       FontSize="12.5"
+                                       TextWrapping="Wrap"
+                                       Margin="0,0,0,10" />
+
+                            <Button x:Name="UpdateGitHubLinkButton"
+                                    Style="{StaticResource TextLinkButtonStyle}"
+                                    Content="{DynamicResource Str_Update_OpenGitHub}"
+                                    HorizontalAlignment="Left"
+                                    Click="OnOpenUpdateGitHubClick" />
+                        </StackPanel>
+
+                        <!-- Fluent dialog footer -->
+                        <Border Grid.Row="1" Background="#1D1D23" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,14,14" Padding="24,14">
+                            <UniformGrid Columns="2">
+                                <Button x:Name="UpdateLaterButton"
+                                        Style="{StaticResource SecondaryButtonStyle}"
+                                        Content="{DynamicResource Str_Update_Later}"
+                                        Margin="0,0,6,0"
+                                        Click="OnUpdateLaterClick" />
+                                <Button x:Name="UpdateNowButton"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        Margin="6,0,0,0"
+                                        Click="OnUpdateNowClick">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE896;" FontSize="12.5" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="UpdateNowButtonText" Text="{DynamicResource Str_Update_Now}" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Button>
                             </UniformGrid>

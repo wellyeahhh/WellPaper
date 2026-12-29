@@ -164,10 +164,15 @@ namespace WellPaper.Models
 
         [JsonIgnore]
         public string ButtonLabel => IsDownloading
-            ? $"Загрузка {(int)Math.Round(DownloadProgress)}%"
+            ? Services.LocalizationService.Format("Str_Ws_DownloadingFmt", (int)Math.Round(DownloadProgress))
             : IsInstalled
-                ? "Установлено ✓"
-                : "Скачать";
+                ? Services.LocalizationService.Get("Str_Ws_Installed")
+                : Services.LocalizationService.Get("Str_Ws_Download");
+
+        public void RefreshLocalizedProperties()
+        {
+            OnPropertyChanged(nameof(ButtonLabel));
+        }
 
         [JsonIgnore]
         public string TagsDisplay => Tags.Count == 0

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -14,6 +15,14 @@ namespace WellPaper.Helpers
         private const int PreviewHeight = 180;
 
         private static readonly Dictionary<string, BitmapSource> Cache = new Dictionary<string, BitmapSource>(StringComparer.OrdinalIgnoreCase);
+
+        private static readonly Dictionary<string, string> PreviewImageFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["builtin-ascii-eye"] = "ascii-eye.png",
+            ["builtin-ascii-scorpion"] = "ascii-scorpion.png",
+            ["builtin-ascii-butterfly"] = "ascii-butterfly.png",
+            ["builtin-ascii-sakura-volcano"] = "ascii-sakura-volcano.png"
+        };
 
         public static void PopulateMissingBuiltInThumbnails(IEnumerable<WallpaperItem> items)
         {
@@ -31,11 +40,23 @@ namespace WellPaper.Helpers
             return GetOrCreate(id);
         }
 
+        public static void ClearCache()
+        {
+            Cache.Clear();
+        }
+
         private static BitmapSource GetOrCreate(string id)
         {
             if (Cache.TryGetValue(id, out BitmapSource? cached))
             {
                 return cached;
+            }
+
+            BitmapSource? loadedImage = TryLoadPreviewImage(id);
+            if (loadedImage != null)
+            {
+                Cache[id] = loadedImage;
+                return loadedImage;
             }
 
             var visual = new DrawingVisual();
@@ -66,6 +87,36 @@ namespace WellPaper.Helpers
 
             Cache[id] = frozen;
             return frozen;
+        }
+
+        private static BitmapSource? TryLoadPreviewImage(string id)
+        {
+            if (!PreviewImageFiles.TryGetValue(id, out string? fileName))
+            {
+                return null;
+            }
+
+            string path = Path.Combine(AppContext.BaseDirectory, "Assets", "Previews", fileName);
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
+            try
+            {
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.DecodePixelWidth = 360;
+                bmp.UriSource = new Uri(path, UriKind.Absolute);
+                bmp.EndInit();
+                bmp.Freeze();
+                return bmp;
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private static void DrawPreview(DrawingContext dc, string id)
@@ -627,5 +678,6 @@ namespace WellPaper.Helpers
                 dc.DrawGeometry(null, PenOf(a, 180, 196, 224, 1.4), geo);
             }
         }
+
     }
 }

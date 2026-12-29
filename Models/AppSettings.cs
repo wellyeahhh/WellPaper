@@ -32,6 +32,13 @@ namespace WellPaper.Models
         Sparks
     }
 
+    public sealed class InteractiveSceneSettings
+    {
+        public string Theme { get; set; } = "white";
+
+        public int Density { get; set; } = 50;
+    }
+
     public sealed class AppSettings
     {
         public string SelectedWallpaperId { get; set; } = "builtin-aurora-particles";
@@ -49,6 +56,27 @@ namespace WellPaper.Models
         public bool DeepGameModeSuspend { get; set; } = true;
 
         public int BuiltInFpsLimit { get; set; } = 60;
+
+        public string AsciiEyeTheme { get; set; } = "white";
+
+        public int AsciiEyeDensity { get; set; } = 50;
+
+        public Dictionary<string, InteractiveSceneSettings> InteractiveSettings { get; set; } =
+            new Dictionary<string, InteractiveSceneSettings>(System.StringComparer.OrdinalIgnoreCase);
+
+        public bool VideoAsciiEnabled { get; set; } = false;
+
+        public string VideoAsciiColorMode { get; set; } = "original";
+
+        public int VideoAsciiDensity { get; set; } = 50;
+
+        public string VideoAsciiCharset { get; set; } = "classic";
+
+        public int VideoAsciiBgOpacity { get; set; } = 18;
+
+        public bool VideoAsciiCursorGlow { get; set; } = true;
+
+        public string Language { get; set; } = string.Empty;
 
         public bool PauseOnBattery { get; set; } = true;
 

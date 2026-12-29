@@ -1,6 +1,6 @@
 ﻿; WellPaper Inno Setup 6 Installer Script
 #define MyAppName "WellPaper"
-#define MyAppVersion "1.1"
+#define MyAppVersion "1.2.1"
 #define MyAppPublisher "wellyeah"
 #define MyAppExeName "WellPaper.exe"
 
@@ -18,14 +18,14 @@ PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=Output
-OutputBaseFilename=WellPaper_Setup_{#MyAppVersion}
+OutputBaseFilename=WellPaper_Setup_1.2.1
 SetupIconFile=Assets\app.ico
 UninstallDisplayIcon={app}\Assets\app.ico
 UninstallDisplayName={#MyAppName} {#MyAppVersion}
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
-CloseApplications=force
+CloseApplications=yes
 CloseApplicationsFilter=WellPaper.exe
 RestartApplications=no
 
@@ -45,7 +45,7 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFile
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\Assets\app.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall
 
 [Code]
 procedure CloseRunningWellPaper;

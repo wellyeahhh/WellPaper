@@ -50,6 +50,10 @@ namespace WellPaper
             StartActivationListener();
 
             _settings = _stateService.Load();
+            string resolvedLang = LocalizationService.NormalizeOrDetect(_settings.Language);
+            _settings.Language = resolvedLang;
+            LocalizationService.ApplyLanguage(resolvedLang);
+            LocalizationService.LanguageChanged += OnLanguageChanged;
             _settings.StartWithWindows = StartupService.IsEnabled();
 
             var favoriteSet = new HashSet<string>(_settings.FavoriteWallpaperIds, StringComparer.OrdinalIgnoreCase);
@@ -59,6 +63,7 @@ namespace WellPaper
                 builtIn.IsFavorite = favoriteSet.Contains(builtIn.Id);
                 _wallpapers.Add(builtIn);
             }
+            AppStateService.ApplyLocalizedBuiltInDescriptions(_wallpapers);
 
             WallpaperItem aurora = _wallpapers[0];
 
@@ -108,6 +113,16 @@ namespace WellPaper
             _ = _wallpaperWindow.SetVideoFitModeAsync(_settings.VideoFitMode);
             _ = _wallpaperWindow.SetPhotoEffectAsync(_settings.PhotoEffect);
             _ = _wallpaperWindow.SetBuiltInFpsLimitAsync(_settings.BuiltInFpsLimit);
+            (string initialInteractiveTheme, int initialInteractiveDensity) =
+                AppStateService.GetInteractiveSceneSettings(_settings, selected.Id);
+            _wallpaperWindow.SetInteractiveSettings(initialInteractiveTheme, initialInteractiveDensity);
+            _wallpaperWindow.SetVideoAsciiSettings(
+                _settings.VideoAsciiEnabled,
+                _settings.VideoAsciiColorMode,
+                _settings.VideoAsciiDensity,
+                _settings.VideoAsciiCharset,
+                _settings.VideoAsciiBgOpacity,
+                _settings.VideoAsciiCursorGlow);
             _ = _wallpaperWindow.SetImageFiltersAsync(
                 _settings.FilterBrightness,
                 _settings.FilterContrast,
@@ -163,20 +178,29 @@ namespace WellPaper
                 onAutoPauseChanged: enabled => _fullscreenMonitor?.SetEnabled(enabled),
                 onDeepGameModeChanged: OnDeepGameModeChangedAsync,
                 onBuiltInFpsLimitChanged: OnBuiltInFpsLimitChangedAsync,
+                onInteractiveSettingsChanged: (theme, density) => _wallpaperWindow?.SetInteractiveSettings(theme, density),
+                onVideoAsciiSettingsChanged: (enabled, mode, density, charset, bgOpacity, cursorGlow) =>
+                    _wallpaperWindow?.SetVideoAsciiSettings(enabled, mode, density, charset, bgOpacity, cursorGlow),
                 onPauseOnBatteryChanged: OnPauseOnBatteryChangedAsync,
                 onStartWithWindowsChanged: StartupService.SetEnabled,
-                onSaveSettings: SaveSettings);
+                onSaveSettings: SaveSettings,
+                onRequestExit: ExitApplication);
 
             SyncPauseIndicators();
 
             bool startMinimized = e.Args.Any(arg =>
                 string.Equals(arg, "--minimized", StringComparison.OrdinalIgnoreCase));
-            if (!startMinimized)
+            if (startMinimized)
+            {
+                _mainWindow.EnterTrayMemorySaver();
+            }
+            else
             {
                 _mainWindow.Show();
+                _ = LoadCustomThumbnailsAsync();
             }
 
-            _ = LoadCustomThumbnailsAsync();
+            _ = _mainWindow.CheckForUpdatesInBackgroundAsync();
         }
 
         private async void OnRotationRequested()
@@ -309,6 +333,14 @@ namespace WellPaper
 
             _settings.SelectedWallpaperId = item.Id;
             SaveSettings();
+
+            if (item.IsInteractive)
+            {
+                (string theme, int density) = AppStateService.GetInteractiveSceneSettings(_settings, item.Id);
+                _wallpaperWindow?.SetInteractiveSettings(theme, density);
+            }
+
+            _mainWindow?.UpdateInteractiveSettingsPanel();
 
             if (_wallpaperWindow != null)
             {
@@ -474,6 +506,18 @@ namespace WellPaper
             SyncPauseIndicators();
         }
 
+        private void OnLanguageChanged()
+        {
+            AppStateService.ApplyLocalizedBuiltInDescriptions(_wallpapers);
+            foreach (WallpaperItem item in _wallpapers)
+            {
+                item.RefreshLocalizedProperties();
+            }
+
+            SyncPauseIndicators();
+            _trayIconService?.RefreshLocalization();
+        }
+
         private void SyncPauseIndicators()
         {
             bool manual = _wallpaperWindow?.IsManuallyPaused ?? false;
@@ -486,26 +530,28 @@ namespace WellPaper
             string statusLabel;
             if (manual)
             {
-                statusLabel = "Пауза";
+                statusLabel = LocalizationService.Get("Str_Status_Paused");
             }
             else if (locked)
             {
-                statusLabel = "Экран заблокирован";
+                statusLabel = LocalizationService.Get("Str_Status_Locked");
             }
             else if (fullscreen)
             {
-                statusLabel = suspended ? "Игровой режим (ОЗУ)" : "Автопауза (игра)";
+                statusLabel = suspended
+                    ? LocalizationService.Get("Str_Status_GameRam")
+                    : LocalizationService.Get("Str_Status_GamePause");
             }
             else if (battery)
             {
-                statusLabel = "Пауза (от батареи)";
+                statusLabel = LocalizationService.Get("Str_Status_Battery");
             }
             else
             {
-                statusLabel = "Живые обои";
+                statusLabel = LocalizationService.Get("Str_Status_LiveWallpapers");
             }
 
-            string sidebarLabel = effective ? statusLabel : "Активно";
+            string sidebarLabel = effective ? statusLabel : LocalizationService.Get("Str_Status_Active");
 
             _trayIconService?.UpdateStatus(manual, statusLabel);
             _mainWindow?.UpdatePauseStatus(manual, effective, sidebarLabel);
@@ -571,6 +617,7 @@ namespace WellPaper
 
         protected override void OnExit(ExitEventArgs e)
         {
+            LocalizationService.LanguageChanged -= OnLanguageChanged;
             SystemEvents.SessionSwitch -= OnSessionSwitch;
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
 

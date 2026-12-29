@@ -11,9 +11,13 @@ namespace WellPaper.Services
     {
         private readonly WinForms.NotifyIcon _notifyIcon;
         private readonly WinForms.ContextMenuStrip _contextMenu;
+        private readonly WinForms.ToolStripMenuItem _openItem;
         private readonly WinForms.ToolStripMenuItem _togglePauseItem;
+        private readonly WinForms.ToolStripMenuItem _exitItem;
         private readonly Drawing.Icon _trayIcon;
         private readonly Drawing.Font _boldFont;
+        private bool _isManuallyPaused;
+        private string _statusLabel = string.Empty;
         private bool _disposed;
 
         public TrayIconService(Action onOpenMainWindow, Action onTogglePause, Action onExit)
@@ -22,28 +26,29 @@ namespace WellPaper.Services
             _contextMenu = new WinForms.ContextMenuStrip();
             _boldFont = new Drawing.Font(_contextMenu.Font, Drawing.FontStyle.Bold);
 
-            var openItem = new WinForms.ToolStripMenuItem("Открыть WellPaper")
+            _openItem = new WinForms.ToolStripMenuItem(LocalizationService.Get("Str_Tray_Open"))
             {
                 Font = _boldFont
             };
-            openItem.Click += (_, _) => onOpenMainWindow();
+            _openItem.Click += (_, _) => onOpenMainWindow();
 
-            _togglePauseItem = new WinForms.ToolStripMenuItem("Пауза");
+            _togglePauseItem = new WinForms.ToolStripMenuItem(LocalizationService.Get("Str_Tray_Pause"));
             _togglePauseItem.Click += (_, _) => onTogglePause();
 
-            var exitItem = new WinForms.ToolStripMenuItem("Выход");
-            exitItem.Click += (_, _) => onExit();
+            _exitItem = new WinForms.ToolStripMenuItem(LocalizationService.Get("Str_Tray_Exit"));
+            _exitItem.Click += (_, _) => onExit();
 
-            _contextMenu.Items.Add(openItem);
+            _contextMenu.Items.Add(_openItem);
             _contextMenu.Items.Add(new WinForms.ToolStripSeparator());
             _contextMenu.Items.Add(_togglePauseItem);
             _contextMenu.Items.Add(new WinForms.ToolStripSeparator());
-            _contextMenu.Items.Add(exitItem);
+            _contextMenu.Items.Add(_exitItem);
 
+            _statusLabel = LocalizationService.Get("Str_Status_LiveWallpapers");
             _notifyIcon = new WinForms.NotifyIcon
             {
                 Icon = _trayIcon,
-                Text = "WellPaper — Живые обои",
+                Text = FormatTooltip(_statusLabel),
                 ContextMenuStrip = _contextMenu,
                 Visible = true
             };
@@ -65,15 +70,30 @@ namespace WellPaper.Services
                 return;
             }
 
-            _togglePauseItem.Text = isManuallyPaused ? "Продолжить" : "Пауза";
+            _isManuallyPaused = isManuallyPaused;
+            _statusLabel = statusLabel;
+            RefreshLocalization();
+        }
 
-            string tooltip = $"WellPaper — {statusLabel}";
-            if (tooltip.Length > 63)
+        public void RefreshLocalization()
+        {
+            if (_disposed)
             {
-                tooltip = tooltip.Substring(0, 63);
+                return;
             }
 
-            _notifyIcon.Text = tooltip;
+            _openItem.Text = LocalizationService.Get("Str_Tray_Open");
+            _togglePauseItem.Text = _isManuallyPaused
+                ? LocalizationService.Get("Str_Tray_Resume")
+                : LocalizationService.Get("Str_Tray_Pause");
+            _exitItem.Text = LocalizationService.Get("Str_Tray_Exit");
+            _notifyIcon.Text = FormatTooltip(_statusLabel);
+        }
+
+        private static string FormatTooltip(string statusLabel)
+        {
+            string tooltip = $"WellPaper — {statusLabel}";
+            return tooltip.Length > 63 ? tooltip.Substring(0, 63) : tooltip;
         }
 
         private static Drawing.Icon LoadTrayIcon()

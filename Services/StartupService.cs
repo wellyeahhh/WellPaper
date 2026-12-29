@@ -23,8 +23,24 @@ namespace WellPaper.Services
             }
         }
 
+        public static bool IsDebugBuildOrPath()
+        {
+#if DEBUG
+            return true;
+#else
+            string? exePath = Environment.ProcessPath;
+            return !string.IsNullOrWhiteSpace(exePath)
+                && exePath.Contains(@"\bin\Debug\", StringComparison.OrdinalIgnoreCase);
+#endif
+        }
+
         public static bool SetEnabled(bool enabled)
         {
+            if (IsDebugBuildOrPath())
+            {
+                return false;
+            }
+
             try
             {
                 using RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKeyPath, writable: true);

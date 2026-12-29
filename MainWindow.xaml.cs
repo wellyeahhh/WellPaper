@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -73,6 +75,7 @@ namespace WellPaper
         private readonly ICollectionView _wallpapersView;
         private readonly ICollectionView _workshopView;
         private readonly WorkshopService _workshopService = new WorkshopService();
+        private readonly UpdateService _updateService = new UpdateService();
         private readonly AppSettings _settings;
         private readonly string _configPath;
         private readonly string _thumbnailsDirectory;
@@ -91,9 +94,12 @@ namespace WellPaper
         private readonly Action<bool> _onAutoPauseChanged;
         private readonly Func<bool, Task> _onDeepGameModeChanged;
         private readonly Func<int, Task> _onBuiltInFpsLimitChanged;
+        private readonly Action<string, int> _onInteractiveSettingsChanged;
+        private readonly Action<bool, string, int, string, int, bool> _onVideoAsciiSettingsChanged;
         private readonly Func<bool, Task> _onPauseOnBatteryChanged;
         private readonly Func<bool, bool> _onStartWithWindowsChanged;
         private readonly Action _onSaveSettings;
+        private readonly Action _onRequestExit;
         private readonly DispatcherTimer _settingsSaveTimer;
         private readonly DispatcherTimer _toastTimer;
 
@@ -103,15 +109,25 @@ namespace WellPaper
         private string _activeWorkshopCategory = "Все";
         private bool _workshopLoaded;
         private bool _workshopLoading;
+        private bool? _workshopIsOnline;
         private int _lastNonZeroVolume = 50;
         private bool _isInitializing = true;
         private bool _allowClose;
+        private bool _isHiddenInTray;
         private bool _isMaximized;
         private Rect _restoreBounds;
         private bool _isDropOverlayVisible;
         private int _dropOverlayGeneration;
         private int _deleteModalGeneration;
         private int _renameModalGeneration;
+        private int _suggestModalGeneration;
+        private bool _isSuggestModalOpen;
+        private UpdateInfo? _availableUpdate;
+        private CancellationTokenSource? _updateDownloadCts;
+        private bool _isCheckingUpdates;
+        private bool _isDownloadingUpdate;
+        private int _updateModalGeneration;
+        private bool _isUpdateModalOpen;
         private int _toastGeneration;
 
         public MainWindow(
@@ -134,9 +150,12 @@ namespace WellPaper
             Action<bool> onAutoPauseChanged,
             Func<bool, Task> onDeepGameModeChanged,
             Func<int, Task> onBuiltInFpsLimitChanged,
+            Action<string, int> onInteractiveSettingsChanged,
+            Action<bool, string, int, string, int, bool> onVideoAsciiSettingsChanged,
             Func<bool, Task> onPauseOnBatteryChanged,
             Func<bool, bool> onStartWithWindowsChanged,
-            Action onSaveSettings)
+            Action onSaveSettings,
+            Action onRequestExit)
         {
             _wallpapers = wallpapers;
             _settings = settings;
@@ -157,11 +176,15 @@ namespace WellPaper
             _onAutoPauseChanged = onAutoPauseChanged;
             _onDeepGameModeChanged = onDeepGameModeChanged;
             _onBuiltInFpsLimitChanged = onBuiltInFpsLimitChanged;
+            _onInteractiveSettingsChanged = onInteractiveSettingsChanged;
+            _onVideoAsciiSettingsChanged = onVideoAsciiSettingsChanged;
             _onPauseOnBatteryChanged = onPauseOnBatteryChanged;
             _onStartWithWindowsChanged = onStartWithWindowsChanged;
             _onSaveSettings = onSaveSettings;
+            _onRequestExit = onRequestExit;
 
             InitializeComponent();
+            AboutVersionBadgeText.Text = UpdateService.GetCurrentVersionDisplay();
 
             BuiltInPreviewGenerator.PopulateMissingBuiltInThumbnails(_wallpapers);
 
@@ -189,13 +212,10 @@ namespace WellPaper
             WallpapersItemsControl.ItemsSource = _wallpapersView;
             _wallpapers.CollectionChanged += (_, _) =>
             {
-                _wallpapersView.Refresh();
-                UpdateLibrarySubtitle();
-                UpdateEmptyState();
+                RefreshLibraryView();
                 SyncWorkshopInstalledFlags();
             };
-            UpdateLibrarySubtitle();
-            UpdateEmptyState();
+            RefreshLibraryView();
 
             _workshopView = CollectionViewSource.GetDefaultView(_workshopItems);
             _workshopView.Filter = MatchesWorkshopFilter;
@@ -247,8 +267,12 @@ namespace WellPaper
 
             PauseOnBatteryToggle.IsChecked = _settings.PauseOnBattery;
             StartWithWindowsToggle.IsChecked = _settings.StartWithWindows;
-            ConfigPathText.Text = $"Файл настроек: {_configPath}";
+            LangRuRadio.IsChecked = LocalizationService.CurrentLanguage == LocalizationService.Russian;
+            LangEnRadio.IsChecked = LocalizationService.CurrentLanguage == LocalizationService.English;
+            ConfigPathText.Text = LocalizationService.Format("Str_About_ConfigPathFmt", _configPath);
 
+            LocalizationService.LanguageChanged += OnUiLanguageChanged;
+            UpdateInteractiveSettingsPanel();
             UpdateWindowChromeForState();
             _isInitializing = false;
         }
@@ -421,7 +445,7 @@ namespace WellPaper
             if (_isMaximized)
             {
                 MaximizeButton.Content = "\uE923";
-                MaximizeButton.ToolTip = "Восстановить";
+                MaximizeButton.ToolTip = LocalizationService.Get("Str_Win_Restore");
                 RootBorder.CornerRadius = new CornerRadius(0);
                 RootBorder.BorderThickness = new Thickness(0);
                 RootBorder.Margin = new Thickness(0);
@@ -430,7 +454,7 @@ namespace WellPaper
             else
             {
                 MaximizeButton.Content = "\uE922";
-                MaximizeButton.ToolTip = "Развернуть";
+                MaximizeButton.ToolTip = LocalizationService.Get("Str_Win_Maximize");
                 RootBorder.CornerRadius = new CornerRadius(12);
                 RootBorder.BorderThickness = new Thickness(1);
                 RootBorder.Margin = new Thickness(0);
@@ -469,6 +493,8 @@ namespace WellPaper
 
         public void BringToFront()
         {
+            RestoreFromTrayMemorySaver();
+
             if (!IsVisible)
             {
                 Show();
@@ -502,12 +528,121 @@ namespace WellPaper
             if (isManuallyPaused)
             {
                 PauseButtonIcon.Text = "\uE768";
-                PauseButtonText.Text = "Продолжить";
+                PauseButtonText.Text = LocalizationService.Get("Str_Btn_Resume");
             }
             else
             {
                 PauseButtonIcon.Text = "\uE769";
-                PauseButtonText.Text = "Пауза";
+                PauseButtonText.Text = LocalizationService.Get("Str_Btn_Pause");
+            }
+        }
+
+        public void EnterTrayMemorySaver()
+        {
+            _isHiddenInTray = true;
+
+            _toastTimer.Stop();
+            ToastHost.BeginAnimation(OpacityProperty, null);
+            ToastHost.Opacity = 0;
+            ToastHost.Visibility = Visibility.Collapsed;
+
+            if (_settingsSaveTimer.IsEnabled)
+            {
+                _settingsSaveTimer.Stop();
+                _onSaveSettings();
+            }
+
+            HideDropOverlay();
+            HideDeleteModal(immediate: true);
+            HideRenameModal(immediate: true);
+            HideSuggestModal(immediate: true);
+            HideUpdateModal(immediate: true);
+
+            // Release Workshop cards & preview bitmaps while hidden in tray
+            foreach (WorkshopItem ws in _workshopItems)
+            {
+                ws.Thumbnail = null;
+            }
+            _workshopItems.Clear();
+            _workshopLoaded = false;
+
+            // Detach ItemsControls so WPF drops card visual trees & GPU brushes
+            if (SectionAsciiItemsControl != null) SectionAsciiItemsControl.ItemsSource = null;
+            if (SectionMyLiveItemsControl != null) SectionMyLiveItemsControl.ItemsSource = null;
+            if (SectionMyPhotoItemsControl != null) SectionMyPhotoItemsControl.ItemsSource = null;
+            if (SectionBuiltInItemsControl != null) SectionBuiltInItemsControl.ItemsSource = null;
+            if (WallpapersItemsControl != null) WallpapersItemsControl.ItemsSource = null;
+
+            foreach (WallpaperItem item in _wallpapers)
+            {
+                item.Thumbnail = null;
+            }
+            BuiltInPreviewGenerator.ClearCache();
+
+            Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
+            {
+                if (_isHiddenInTray && !IsVisible)
+                {
+                    MemoryTrimService.TrimProcessMemory();
+                }
+            }));
+        }
+
+        private void RestoreFromTrayMemorySaver()
+        {
+            if (!_isHiddenInTray)
+            {
+                return;
+            }
+
+            _isHiddenInTray = false;
+            BuiltInPreviewGenerator.PopulateMissingBuiltInThumbnails(_wallpapers);
+            if (WallpapersItemsControl != null)
+            {
+                WallpapersItemsControl.ItemsSource = _wallpapersView;
+            }
+            RefreshLibraryView();
+            _ = ReloadMissingCustomThumbnailsAsync();
+
+            if (WorkshopView != null && WorkshopView.Visibility == Visibility.Visible && !_workshopLoaded)
+            {
+                _ = LoadWorkshopCatalogAsync(showToast: false);
+            }
+        }
+
+        private async Task ReloadMissingCustomThumbnailsAsync()
+        {
+            var targets = _wallpapers
+                .Where(w => !w.IsBuiltIn && (w.Kind == WallpaperKind.Video || w.Kind == WallpaperKind.Photo) && w.Thumbnail == null)
+                .ToList();
+
+            foreach (WallpaperItem item in targets)
+            {
+                if (_isHiddenInTray || _allowClose)
+                {
+                    return;
+                }
+
+                (ImageSource? image, string? savedPath) = await ShellThumbnailService.GetOrCreateThumbnailAsync(
+                    item.Id,
+                    item.FilePath,
+                    _thumbnailsDirectory,
+                    item.ThumbnailPath);
+
+                if (_isHiddenInTray || _allowClose)
+                {
+                    return;
+                }
+
+                if (image != null)
+                {
+                    item.Thumbnail = image;
+                }
+
+                if (!string.IsNullOrWhiteSpace(savedPath) && item.ThumbnailPath != savedPath)
+                {
+                    item.ThumbnailPath = savedPath;
+                }
             }
         }
 
@@ -516,12 +651,12 @@ namespace WellPaper
             if (!_allowClose)
             {
                 e.Cancel = true;
-                HideDeleteModal(immediate: true);
-                HideRenameModal(immediate: true);
                 Hide();
+                EnterTrayMemorySaver();
                 return;
             }
 
+            LocalizationService.LanguageChanged -= OnUiLanguageChanged;
             _settingsSaveTimer.Stop();
             _toastTimer.Stop();
             base.OnClosing(e);
@@ -539,6 +674,16 @@ namespace WellPaper
                 else if (RenameModalOverlay.Visibility == Visibility.Visible)
                 {
                     HideRenameModal();
+                    e.Handled = true;
+                }
+                else if (SuggestModalOverlay.Visibility == Visibility.Visible)
+                {
+                    HideSuggestModal();
+                    e.Handled = true;
+                }
+                else if (UpdateModalOverlay.Visibility == Visibility.Visible)
+                {
+                    HideUpdateModal();
                     e.Handled = true;
                 }
             }
@@ -745,6 +890,183 @@ namespace WellPaper
             DeleteModalScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleY);
         }
 
+        private void ShowSuggestModal()
+        {
+            _isSuggestModalOpen = true;
+            _suggestModalGeneration++;
+
+            SuggestModalOverlay.Visibility = Visibility.Visible;
+            SuggestModalOverlay.Opacity = 0;
+            SuggestModalScale.ScaleX = 0.96;
+            SuggestModalScale.ScaleY = 0.96;
+
+            var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)) { EasingFunction = EaseOut };
+            var scaleX = new DoubleAnimation(0.96, 1.0, TimeSpan.FromMilliseconds(180)) { EasingFunction = EaseOut };
+            var scaleY = new DoubleAnimation(0.96, 1.0, TimeSpan.FromMilliseconds(180)) { EasingFunction = EaseOut };
+
+            SuggestModalOverlay.BeginAnimation(OpacityProperty, fade);
+            SuggestModalScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleX);
+            SuggestModalScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleY);
+        }
+
+        private void HideSuggestModal(bool immediate = false)
+        {
+            _isSuggestModalOpen = false;
+            int gen = ++_suggestModalGeneration;
+
+            if (immediate || SuggestModalOverlay.Visibility != Visibility.Visible)
+            {
+                SuggestModalOverlay.BeginAnimation(OpacityProperty, null);
+                SuggestModalOverlay.Opacity = 0;
+                SuggestModalOverlay.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var duration = TimeSpan.FromMilliseconds(130);
+            var fade = new DoubleAnimation(0, duration) { EasingFunction = EaseOut };
+            var scaleX = new DoubleAnimation(0.96, duration) { EasingFunction = EaseOut };
+            var scaleY = new DoubleAnimation(0.96, duration) { EasingFunction = EaseOut };
+
+            fade.Completed += (_, _) =>
+            {
+                if (gen == _suggestModalGeneration && !_isSuggestModalOpen)
+                {
+                    SuggestModalOverlay.Visibility = Visibility.Collapsed;
+                }
+            };
+
+            SuggestModalOverlay.BeginAnimation(OpacityProperty, fade);
+            SuggestModalScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleX);
+            SuggestModalScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleY);
+        }
+
+        private void ShowUpdateModal(UpdateInfo update)
+        {
+            _availableUpdate = update;
+            _isUpdateModalOpen = true;
+            _updateModalGeneration++;
+
+            UpdateModalTitleText.Text = LocalizationService.Format("Str_Update_TitleFmt", update.DisplayVersion);
+            string notes = string.IsNullOrWhiteSpace(update.ReleaseNotes)
+                ? UpdateService.DefaultReleaseNotes
+                : update.ReleaseNotes;
+            MarkdownNotesBuilder.Populate(
+                UpdateModalNotesPanel,
+                notes,
+                (Brush)FindResource("TextPrimaryBrush"),
+                (Brush)FindResource("TextSecondaryBrush"),
+                (Brush)FindResource("AccentBrush"));
+
+            UpdateProgressPanel.Visibility = Visibility.Collapsed;
+            UpdateProgressBar.IsIndeterminate = false;
+            UpdateProgressBar.Value = 0;
+            UpdateProgressText.Text = LocalizationService.Get("Str_Update_ProgressZero");
+            UpdateModalErrorText.Visibility = Visibility.Collapsed;
+            UpdateModalErrorText.Text = string.Empty;
+
+            UpdateNowButton.IsEnabled = true;
+            UpdateNowButtonText.Text = LocalizationService.Get("Str_Update_Now");
+            UpdateLaterButton.Content = LocalizationService.Get("Str_Update_Later");
+            UpdateGitHubLinkButton.Visibility = string.IsNullOrWhiteSpace(update.HtmlUrl)
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+
+            UpdateModalOverlay.Visibility = Visibility.Visible;
+            UpdateModalOverlay.Opacity = 0;
+            UpdateModalScale.ScaleX = 0.96;
+            UpdateModalScale.ScaleY = 0.96;
+
+            var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)) { EasingFunction = EaseOut };
+            var scaleX = new DoubleAnimation(0.96, 1.0, TimeSpan.FromMilliseconds(180)) { EasingFunction = EaseOut };
+            var scaleY = new DoubleAnimation(0.96, 1.0, TimeSpan.FromMilliseconds(180)) { EasingFunction = EaseOut };
+
+            UpdateModalOverlay.BeginAnimation(OpacityProperty, fade);
+            UpdateModalScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleX);
+            UpdateModalScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleY);
+        }
+
+        private void HideUpdateModal(bool immediate = false)
+        {
+            if (_updateDownloadCts != null && !_updateDownloadCts.IsCancellationRequested)
+            {
+                _updateDownloadCts.Cancel();
+            }
+
+            _isUpdateModalOpen = false;
+            int gen = ++_updateModalGeneration;
+
+            if (immediate || UpdateModalOverlay.Visibility != Visibility.Visible)
+            {
+                UpdateModalOverlay.BeginAnimation(OpacityProperty, null);
+                UpdateModalOverlay.Opacity = 0;
+                UpdateModalOverlay.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var duration = TimeSpan.FromMilliseconds(130);
+            var fade = new DoubleAnimation(0, duration) { EasingFunction = EaseOut };
+            var scaleX = new DoubleAnimation(0.96, duration) { EasingFunction = EaseOut };
+            var scaleY = new DoubleAnimation(0.96, duration) { EasingFunction = EaseOut };
+
+            fade.Completed += (_, _) =>
+            {
+                if (gen == _updateModalGeneration && !_isUpdateModalOpen)
+                {
+                    UpdateModalOverlay.Visibility = Visibility.Collapsed;
+                }
+            };
+
+            UpdateModalOverlay.BeginAnimation(OpacityProperty, fade);
+            UpdateModalScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleX);
+            UpdateModalScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleY);
+        }
+
+        public async Task CheckForUpdatesInBackgroundAsync()
+        {
+            try
+            {
+                await Task.Delay(3500);
+
+                if (_allowClose || _isCheckingUpdates || _isDownloadingUpdate)
+                {
+                    return;
+                }
+
+                _isCheckingUpdates = true;
+                UpdateCheckResult result;
+                try
+                {
+                    result = await _updateService.CheckForUpdatesAsync();
+                }
+                finally
+                {
+                    _isCheckingUpdates = false;
+                }
+
+                if (_allowClose || !result.IsSuccess || !result.IsUpdateAvailable || result.Update == null)
+                {
+                    return;
+                }
+
+                SetUpdateStatus(
+                    LocalizationService.Format("Str_Update_AvailableFmt", result.Update.DisplayVersion),
+                    (Brush)FindResource("AccentBrush"));
+                BringToFront();
+                ShowUpdateModal(result.Update);
+            }
+            catch
+            {
+                // Silently ignore any background update check errors.
+            }
+        }
+
+        private void SetUpdateStatus(string message, Brush brush)
+        {
+            UpdateStatusText.Text = message;
+            UpdateStatusText.Foreground = brush;
+            UpdateStatusText.Visibility = Visibility.Visible;
+        }
+
         #endregion
 
         #region Library Filtering & Search
@@ -759,9 +1081,10 @@ namespace WellPaper
             bool matchesChip = _activeFilter switch
             {
                 "Favorites" => item.IsFavorite,
-                "Video" => item.Kind == WallpaperKind.Video,
-                "Photo" => item.Kind == WallpaperKind.Photo,
-                "BuiltIn" => item.IsBuiltIn,
+                "Ascii" => item.IsBuiltIn && item.IsInteractive,
+                "BuiltIn" => item.IsBuiltIn && !item.IsInteractive,
+                "Video" => !item.IsBuiltIn && item.Kind == WallpaperKind.Video,
+                "Photo" => !item.IsBuiltIn && item.Kind == WallpaperKind.Photo,
                 _ => true
             };
 
@@ -782,8 +1105,55 @@ namespace WellPaper
         private void RefreshLibraryView()
         {
             _wallpapersView.Refresh();
+
+            bool showSections = string.Equals(_activeFilter, "All", StringComparison.OrdinalIgnoreCase);
+            if (CategorizedLibraryPanel != null && WallpapersItemsControl != null)
+            {
+                if (showSections)
+                {
+                    var matching = _wallpapersView.Cast<WallpaperItem>().ToList();
+                    var asciiItems = matching.Where(w => w.IsBuiltIn && w.IsInteractive).ToList();
+                    var myLiveItems = matching.Where(w => !w.IsBuiltIn && (w.Kind == WallpaperKind.Video || w.Kind == WallpaperKind.Html)).ToList();
+                    var myPhotoItems = matching.Where(w => !w.IsBuiltIn && w.Kind == WallpaperKind.Photo).ToList();
+                    var builtInItems = matching.Where(w => w.IsBuiltIn && !w.IsInteractive).ToList();
+
+                    BindSection(SectionAsciiPanel, SectionAsciiItemsControl, SectionAsciiCountText, asciiItems);
+                    BindSection(SectionMyLivePanel, SectionMyLiveItemsControl, SectionMyLiveCountText, myLiveItems);
+                    BindSection(SectionMyPhotoPanel, SectionMyPhotoItemsControl, SectionMyPhotoCountText, myPhotoItems);
+                    BindSection(SectionBuiltInPanel, SectionBuiltInItemsControl, SectionBuiltInCountText, builtInItems);
+
+                    CategorizedLibraryPanel.Visibility = Visibility.Visible;
+                    WallpapersItemsControl.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    CategorizedLibraryPanel.Visibility = Visibility.Collapsed;
+                    WallpapersItemsControl.Visibility = Visibility.Visible;
+                }
+            }
+
             UpdateEmptyState();
             UpdateLibrarySubtitle();
+        }
+
+        private static void BindSection(
+            FrameworkElement? panel,
+            ItemsControl? itemsControl,
+            TextBlock? countText,
+            List<WallpaperItem> items)
+        {
+            if (panel == null || itemsControl == null)
+            {
+                return;
+            }
+
+            itemsControl.ItemsSource = items;
+            if (countText != null)
+            {
+                countText.Text = items.Count.ToString(CultureInfo.InvariantCulture);
+            }
+
+            panel.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void UpdateEmptyState()
@@ -834,10 +1204,10 @@ namespace WellPaper
             int total = _wallpapers.Count;
             int visible = _wallpapersView.Cast<object>().Count();
             string word = (total % 10 == 1 && total % 100 != 11)
-                ? "элемент"
+                ? LocalizationService.Get("Str_Lib_ItemOne")
                 : (total % 10 >= 2 && total % 10 <= 4 && (total % 100 < 10 || total % 100 >= 20))
-                    ? "элемента"
-                    : "элементов";
+                    ? LocalizationService.Get("Str_Lib_ItemFew")
+                    : LocalizationService.Get("Str_Lib_ItemMany");
 
             if (LibraryCountText != null)
             {
@@ -845,8 +1215,8 @@ namespace WellPaper
             }
 
             LibrarySubtitleText.Text = visible == total
-                ? $"{total} {word} • нажмите на карточку или перетащите файл сюда"
-                : $"Показано {visible} из {total} • нажмите на карточку или перетащите файл сюда";
+                ? LocalizationService.Format("Str_Lib_SubtitleFmt", total, word)
+                : LocalizationService.Format("Str_Lib_SubtitleFilteredFmt", visible, total);
         }
 
         private void UpdateQuickMuteButton(int volume)
@@ -859,8 +1229,8 @@ namespace WellPaper
             bool isMuted = volume <= 0;
             QuickMuteIcon.Text = isMuted ? "\uE74F" : "\uE767";
             QuickMuteButton.ToolTip = isMuted
-                ? "Звук выключен (нажмите, чтобы включить)"
-                : $"Громкость: {volume}% (нажмите, чтобы выключить звук)";
+                ? LocalizationService.Get("Str_Mute_Off")
+                : LocalizationService.Format("Str_Mute_OnFmt", volume);
         }
 
         private void UpdateVolumeLabel(int volume)
@@ -870,7 +1240,9 @@ namespace WellPaper
                 return;
             }
 
-            VolumeValueText.Text = volume <= 0 ? "0% (без звука)" : $"{volume}%";
+            VolumeValueText.Text = volume <= 0
+                ? LocalizationService.Get("Str_Set_VolMuted")
+                : $"{volume}%";
         }
 
         private void UpdateSpeedLabel(double speed)
@@ -882,7 +1254,7 @@ namespace WellPaper
 
             string formatted = speed.ToString("0.00", CultureInfo.InvariantCulture);
             SpeedValueText.Text = Math.Abs(speed - 1.0) < 0.005
-                ? $"{formatted}× (обычная)"
+                ? LocalizationService.Format("Str_Set_SpeedNormalFmt", formatted)
                 : $"{formatted}×";
         }
 
@@ -978,9 +1350,10 @@ namespace WellPaper
             WorkshopCountText.Text = visible == total ? total.ToString(CultureInfo.InvariantCulture) : $"{visible}/{total}";
             if (isOnline.HasValue)
             {
+                _workshopIsOnline = isOnline.Value;
                 WorkshopSubtitleText.Text = isOnline.Value
-                    ? "Онлайн-каталог GitHub загружен • установка в один клик"
-                    : "Встроенный каталог Мастерской (оффлайн-режим) • установка в один клик";
+                    ? LocalizationService.Get("Str_Ws_SubtitleOnline")
+                    : LocalizationService.Get("Str_Ws_SubtitleOffline");
             }
         }
 
@@ -993,7 +1366,7 @@ namespace WellPaper
 
             _workshopLoading = true;
             RefreshWorkshopButton.IsEnabled = false;
-            WorkshopSubtitleText.Text = "Загрузка каталога...";
+            WorkshopSubtitleText.Text = LocalizationService.Get("Str_Ws_SubtitleLoading");
 
             try
             {
@@ -1012,12 +1385,14 @@ namespace WellPaper
 
                 if (showToast)
                 {
-                    ShowToast(isOnline ? "Каталог обновлён (онлайн)" : "Загружен встроенный каталог", "\uE72C");
+                    ShowToast(
+                        isOnline ? LocalizationService.Get("Str_Toast_WsOnline") : LocalizationService.Get("Str_Toast_WsOffline"),
+                        "\uE72C");
                 }
             }
             catch
             {
-                WorkshopSubtitleText.Text = "Не удалось обновить каталог";
+                WorkshopSubtitleText.Text = LocalizationService.Get("Str_Ws_SubtitleError");
             }
             finally
             {
@@ -1058,7 +1433,7 @@ namespace WellPaper
                 if (existing != null)
                 {
                     await _onSelectWallpaper(existing);
-                    ShowToast($"Обои применены: {existing.Name}", "\uE73E");
+                    ShowToast(LocalizationService.Format("Str_Toast_AppliedFmt", existing.Name), "\uE73E");
                 }
                 return;
             }
@@ -1094,11 +1469,11 @@ namespace WellPaper
                 }
 
                 ws.IsInstalled = true;
-                ShowToast($"Добавлено из Мастерской: {ws.Name}", "\uE73E");
+                ShowToast(LocalizationService.Format("Str_Toast_WsAddedFmt", ws.Name), "\uE73E");
             }
             catch (Exception ex)
             {
-                ShowToast($"Ошибка загрузки: {ex.Message}", "\uE783");
+                ShowToast(LocalizationService.Format("Str_Toast_WsErrorFmt", ex.Message), "\uE783");
             }
             finally
             {
@@ -1122,6 +1497,8 @@ namespace WellPaper
         {
             HideDeleteModal(immediate: true);
             HideRenameModal(immediate: true);
+            HideSuggestModal(immediate: true);
+            HideUpdateModal(immediate: true);
             Hide();
         }
 
@@ -1145,7 +1522,9 @@ namespace WellPaper
             }
 
             VolumeSlider.Value = target;
-            ShowToast(target == 0 ? "Звук выключен" : $"Громкость: {target}%", target == 0 ? "\uE74F" : "\uE767");
+            ShowToast(
+                target == 0 ? LocalizationService.Get("Str_Toast_Muted") : LocalizationService.Format("Str_Toast_VolumeFmt", target),
+                target == 0 ? "\uE74F" : "\uE767");
             await Task.CompletedTask;
         }
 
@@ -1153,8 +1532,8 @@ namespace WellPaper
         {
             var dialog = new OpenFileDialog
             {
-                Title = "Выберите файл обоев",
-                Filter = "Поддерживаемые обои (*.mp4;*.webm;*.html;*.htm;*.jpg;*.jpeg;*.png;*.webp)|*.mp4;*.webm;*.html;*.htm;*.jpg;*.jpeg;*.png;*.webp|Видео (*.mp4;*.webm)|*.mp4;*.webm|Изображения Live Photo (*.jpg;*.jpeg;*.png;*.webp)|*.jpg;*.jpeg;*.png;*.webp|HTML-страницы (*.html;*.htm)|*.html;*.htm|Все файлы (*.*)|*.*",
+                Title = LocalizationService.Get("Str_Dialog_SelectTitle"),
+                Filter = LocalizationService.Get("Str_Dialog_SelectFilter"),
                 Multiselect = true
             };
 
@@ -1222,7 +1601,11 @@ namespace WellPaper
             if (addedCount > 0)
             {
                 _onSaveSettings();
-                ShowToast(addedCount == 1 ? "Обои добавлены" : $"Добавлено обоев: {addedCount}", "\uE710");
+                ShowToast(
+                    addedCount == 1
+                        ? LocalizationService.Get("Str_Toast_AddedOne")
+                        : LocalizationService.Format("Str_Toast_AddedManyFmt", addedCount),
+                    "\uE710");
             }
 
             if (lastAdded != null)
@@ -1230,7 +1613,7 @@ namespace WellPaper
                 await _onSelectWallpaper(lastAdded);
                 if (addedCount == 0)
                 {
-                    ShowToast($"Обои применены: {lastAdded.Name}", "\uE73E");
+                    ShowToast(LocalizationService.Format("Str_Toast_AppliedFmt", lastAdded.Name), "\uE73E");
                 }
             }
         }
@@ -1351,8 +1734,254 @@ namespace WellPaper
             if (sender is FrameworkElement element && element.DataContext is WallpaperItem item)
             {
                 await _onSelectWallpaper(item);
-                ShowToast($"Обои применены: {item.Name}", "\uE73E");
+                UpdateInteractiveSettingsPanel();
+                ShowToast(LocalizationService.Format("Str_Toast_AppliedFmt", item.Name), "\uE73E");
             }
+        }
+
+        public void UpdateInteractiveSettingsPanel()
+        {
+            WallpaperItem? selected = _wallpapers.FirstOrDefault(w => w.IsSelected);
+            if (selected != null && selected.IsInteractive)
+            {
+                VideoAsciiSettingsPanel.Visibility = Visibility.Collapsed;
+
+                (string theme, int density) = AppStateService.GetInteractiveSceneSettings(_settings, selected.Id);
+                InteractiveSettingsTitleText.Text = LocalizationService.Format("Str_Ascii_TitleFmt", selected.Name);
+
+                bool prevInitializing = _isInitializing;
+                _isInitializing = true;
+                try
+                {
+                    AsciiThemeWhiteRadio.IsChecked = theme == "white";
+                    AsciiThemeMatrixRadio.IsChecked = theme == "matrix";
+                    AsciiThemeCyanRadio.IsChecked = theme == "cyan";
+                    AsciiThemeRedRadio.IsChecked = theme == "red";
+                    AsciiDensitySlider.Value = density;
+                    AsciiDensityValueText.Text = $"{density}%";
+                }
+                finally
+                {
+                    _isInitializing = prevInitializing;
+                }
+
+                AsciiEyeSettingsPanel.Visibility = Visibility.Visible;
+                return;
+            }
+
+            AsciiEyeSettingsPanel.Visibility = Visibility.Collapsed;
+
+            if (selected != null && selected.Kind == WallpaperKind.Video)
+            {
+                bool prevInitializing = _isInitializing;
+                _isInitializing = true;
+                try
+                {
+                    VideoAsciiToggle.IsChecked = _settings.VideoAsciiEnabled;
+                    string mode = _settings.VideoAsciiColorMode;
+                    VideoAsciiOriginalRadio.IsChecked = mode == "original";
+                    VideoAsciiMatrixRadio.IsChecked = mode == "matrix";
+                    VideoAsciiRedRadio.IsChecked = mode == "red";
+                    VideoAsciiCyanRadio.IsChecked = mode == "cyan";
+                    VideoAsciiBwRadio.IsChecked = mode == "bw";
+                    int density = Math.Clamp(_settings.VideoAsciiDensity, 0, 100);
+                    VideoAsciiDensitySlider.Value = density;
+                    VideoAsciiDensityValueText.Text = $"{density}%";
+                    string charset = _settings.VideoAsciiCharset == "terminal" ? "full" : _settings.VideoAsciiCharset;
+                    VideoAsciiCharsetFullRadio.IsChecked = charset == "full";
+                    VideoAsciiCharsetClassicRadio.IsChecked = charset == "classic";
+                    VideoAsciiCharsetMinimalRadio.IsChecked = charset == "minimal";
+                    VideoAsciiCharsetBlocksRadio.IsChecked = charset == "blocks";
+                    int bgOpacity = Math.Clamp(_settings.VideoAsciiBgOpacity, 0, 40);
+                    VideoAsciiBgOpacitySlider.Value = bgOpacity;
+                    VideoAsciiBgOpacityValueText.Text = $"{bgOpacity}%";
+                    VideoAsciiCursorGlowToggle.IsChecked = _settings.VideoAsciiCursorGlow;
+                    VideoAsciiOptionsGrid.Visibility = _settings.VideoAsciiEnabled ? Visibility.Visible : Visibility.Collapsed;
+                }
+                finally
+                {
+                    _isInitializing = prevInitializing;
+                }
+
+                VideoAsciiSettingsPanel.Visibility = Visibility.Visible;
+                return;
+            }
+
+            VideoAsciiSettingsPanel.Visibility = Visibility.Collapsed;
+        }
+
+        private void NotifyVideoAsciiSettingsChanged()
+        {
+            _onVideoAsciiSettingsChanged(
+                _settings.VideoAsciiEnabled,
+                _settings.VideoAsciiColorMode,
+                _settings.VideoAsciiDensity,
+                _settings.VideoAsciiCharset,
+                _settings.VideoAsciiBgOpacity,
+                _settings.VideoAsciiCursorGlow);
+        }
+
+        private void OnVideoAsciiToggleChanged(object sender, RoutedEventArgs e)
+        {
+            if (_isInitializing)
+            {
+                return;
+            }
+
+            bool enabled = VideoAsciiToggle.IsChecked == true;
+            _settings.VideoAsciiEnabled = enabled;
+            VideoAsciiOptionsGrid.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+            NotifyVideoAsciiSettingsChanged();
+            _onSaveSettings();
+        }
+
+        private void OnVideoAsciiColorModeChanged(object sender, RoutedEventArgs e)
+        {
+            if (_isInitializing || sender is not RadioButton radio || radio.Tag is not string mode)
+            {
+                return;
+            }
+
+            _settings.VideoAsciiColorMode = mode;
+            NotifyVideoAsciiSettingsChanged();
+            _onSaveSettings();
+        }
+
+        private void OnVideoAsciiDensityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_isInitializing)
+            {
+                return;
+            }
+
+            int density = Math.Clamp((int)Math.Round(e.NewValue), 0, 100);
+            _settings.VideoAsciiDensity = density;
+            VideoAsciiDensityValueText.Text = $"{density}%";
+            NotifyVideoAsciiSettingsChanged();
+
+            _settingsSaveTimer.Stop();
+            _settingsSaveTimer.Start();
+        }
+
+        private void OnVideoAsciiCharsetChanged(object sender, RoutedEventArgs e)
+        {
+            if (_isInitializing || sender is not RadioButton radio || radio.Tag is not string charset)
+            {
+                return;
+            }
+
+            _settings.VideoAsciiCharset = charset;
+            NotifyVideoAsciiSettingsChanged();
+            _onSaveSettings();
+        }
+
+        private void OnVideoAsciiBgOpacityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_isInitializing)
+            {
+                return;
+            }
+
+            int bgOpacity = Math.Clamp((int)Math.Round(e.NewValue), 0, 40);
+            _settings.VideoAsciiBgOpacity = bgOpacity;
+            VideoAsciiBgOpacityValueText.Text = $"{bgOpacity}%";
+            NotifyVideoAsciiSettingsChanged();
+
+            _settingsSaveTimer.Stop();
+            _settingsSaveTimer.Start();
+        }
+
+        private void OnVideoAsciiCursorGlowChanged(object sender, RoutedEventArgs e)
+        {
+            if (_isInitializing)
+            {
+                return;
+            }
+
+            _settings.VideoAsciiCursorGlow = VideoAsciiCursorGlowToggle.IsChecked == true;
+            NotifyVideoAsciiSettingsChanged();
+            _onSaveSettings();
+        }
+
+        private void OnResetVideoAsciiClick(object sender, RoutedEventArgs e)
+        {
+            bool prevInitializing = _isInitializing;
+            _isInitializing = true;
+            try
+            {
+                _settings.VideoAsciiColorMode = "original";
+                _settings.VideoAsciiCharset = "classic";
+                _settings.VideoAsciiDensity = 50;
+                _settings.VideoAsciiBgOpacity = 18;
+                _settings.VideoAsciiCursorGlow = true;
+
+                VideoAsciiOriginalRadio.IsChecked = true;
+                VideoAsciiCharsetClassicRadio.IsChecked = true;
+                VideoAsciiDensitySlider.Value = 50;
+                VideoAsciiDensityValueText.Text = "50%";
+                VideoAsciiBgOpacitySlider.Value = 18;
+                VideoAsciiBgOpacityValueText.Text = "18%";
+                VideoAsciiCursorGlowToggle.IsChecked = true;
+            }
+            finally
+            {
+                _isInitializing = prevInitializing;
+            }
+
+            NotifyVideoAsciiSettingsChanged();
+            _onSaveSettings();
+            ShowToast(LocalizationService.Get("Str_Toast_AsciiReset"), "\uE72C");
+        }
+
+        private void OnAsciiEyeThemeChanged(object sender, RoutedEventArgs e)
+        {
+            if (_isInitializing || sender is not RadioButton radio || radio.Tag is not string theme)
+            {
+                return;
+            }
+
+            WallpaperItem? selected = _wallpapers.FirstOrDefault(w => w.IsSelected && w.IsInteractive);
+            if (selected == null)
+            {
+                return;
+            }
+
+            int density = Math.Clamp((int)Math.Round(AsciiDensitySlider.Value), 0, 100);
+            AppStateService.SetInteractiveSceneSettings(_settings, selected.Id, theme, density);
+            _onInteractiveSettingsChanged(theme, density);
+            _onSaveSettings();
+        }
+
+        private void OnAsciiEyeDensityChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        {
+            if (_isInitializing)
+            {
+                return;
+            }
+
+            WallpaperItem? selected = _wallpapers.FirstOrDefault(w => w.IsSelected && w.IsInteractive);
+            if (selected == null)
+            {
+                return;
+            }
+
+            int density = Math.Clamp((int)Math.Round(e.NewValue), 0, 100);
+            string theme = GetSelectedInteractiveTheme(selected.Id);
+            AsciiDensityValueText.Text = $"{density}%";
+            AppStateService.SetInteractiveSceneSettings(_settings, selected.Id, theme, density);
+            _onInteractiveSettingsChanged(theme, density);
+
+            _settingsSaveTimer.Stop();
+            _settingsSaveTimer.Start();
+        }
+
+        private string GetSelectedInteractiveTheme(string wallpaperId)
+        {
+            if (AsciiThemeMatrixRadio.IsChecked == true) return "matrix";
+            if (AsciiThemeCyanRadio.IsChecked == true) return "cyan";
+            if (AsciiThemeRedRadio.IsChecked == true) return "red";
+            if (AsciiThemeWhiteRadio.IsChecked == true) return "white";
+            return AppStateService.GetInteractiveSceneSettings(_settings, wallpaperId).Theme;
         }
 
         private void OnToggleFavoriteClick(object sender, RoutedEventArgs e)
@@ -1363,7 +1992,9 @@ namespace WellPaper
                 _onToggleFavorite(item);
                 RefreshLibraryView();
                 ShowToast(
-                    item.IsFavorite ? "Добавлено в избранное" : "Убрано из избранного",
+                    item.IsFavorite
+                        ? LocalizationService.Get("Str_Toast_FavAdded")
+                        : LocalizationService.Get("Str_Toast_FavRemoved"),
                     item.IsFavorite ? "\uE735" : "\uE734");
             }
         }
@@ -1419,7 +2050,7 @@ namespace WellPaper
             HideRenameModal();
             _onRenameWallpaper(item, newName);
             RefreshLibraryView();
-            ShowToast("Название обновлено", "\uE70F");
+            ShowToast(LocalizationService.Get("Str_Toast_Renamed"), "\uE70F");
         }
 
         private void OnRemoveWallpaperClick(object sender, RoutedEventArgs e)
@@ -1454,7 +2085,216 @@ namespace WellPaper
             if (item != null && !item.IsBuiltIn)
             {
                 await _onRemoveWallpaper(item);
-                ShowToast("Обои удалены", "\uE74D");
+                ShowToast(LocalizationService.Get("Str_Toast_Deleted"), "\uE74D");
+            }
+        }
+
+        private void OnSuggestWallpaperClick(object sender, RoutedEventArgs e)
+        {
+            ShowSuggestModal();
+        }
+
+        private void OnSuggestModalBackdropClick(object sender, MouseButtonEventArgs e)
+        {
+            HideSuggestModal();
+        }
+
+        private void OnSuggestModalCardMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+        }
+
+        private void OnCloseSuggestClick(object sender, RoutedEventArgs e)
+        {
+            HideSuggestModal();
+        }
+
+        private void OnSendTelegramSuggestClick(object sender, RoutedEventArgs e)
+        {
+            OpenExternalUrl("https://t.me/wellyeah_support/2");
+        }
+
+        private void OnCreateGitHubIssueSuggestClick(object sender, RoutedEventArgs e)
+        {
+            OpenExternalUrl("https://github.com/wellyeahhh/WellPaper-Workshop/issues/new");
+        }
+
+        private void OnAboutLinkClick(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement element && element.Tag is string url && !string.IsNullOrWhiteSpace(url))
+            {
+                OpenExternalUrl(url);
+            }
+        }
+
+        private async void OnCheckUpdatesClick(object sender, RoutedEventArgs e)
+        {
+            if (_isCheckingUpdates || _isDownloadingUpdate)
+            {
+                return;
+            }
+
+            _isCheckingUpdates = true;
+            CheckUpdatesButton.IsEnabled = false;
+            SetUpdateStatus(LocalizationService.Get("Str_Update_Checking"), (Brush)FindResource("TextSecondaryBrush"));
+
+            try
+            {
+                UpdateCheckResult result = await _updateService.CheckForUpdatesAsync();
+                if (!result.IsSuccess)
+                {
+                    SetUpdateStatus(LocalizationService.Get("Str_Update_CheckError"), new SolidColorBrush(Color.FromRgb(0xFF, 0x8A, 0x8A)));
+                }
+                else if (result.IsUpdateAvailable && result.Update != null)
+                {
+                    SetUpdateStatus(LocalizationService.Format("Str_Update_AvailableFmt", result.Update.DisplayVersion), (Brush)FindResource("AccentBrush"));
+                    ShowUpdateModal(result.Update);
+                }
+                else
+                {
+                    SetUpdateStatus(LocalizationService.Get("Str_Update_UpToDate"), (Brush)FindResource("StatusActiveBrush"));
+                }
+            }
+            catch
+            {
+                SetUpdateStatus(LocalizationService.Get("Str_Update_CheckError"), new SolidColorBrush(Color.FromRgb(0xFF, 0x8A, 0x8A)));
+            }
+            finally
+            {
+                CheckUpdatesButton.IsEnabled = true;
+                _isCheckingUpdates = false;
+            }
+        }
+
+        private void OnUpdateModalBackdropClick(object sender, MouseButtonEventArgs e)
+        {
+            if (_isDownloadingUpdate)
+            {
+                return;
+            }
+
+            HideUpdateModal();
+        }
+
+        private void OnUpdateModalCardMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+        }
+
+        private void OnUpdateLaterClick(object sender, RoutedEventArgs e)
+        {
+            HideUpdateModal();
+        }
+
+        private void OnOpenUpdateGitHubClick(object sender, RoutedEventArgs e)
+        {
+            if (_availableUpdate != null && !string.IsNullOrWhiteSpace(_availableUpdate.HtmlUrl))
+            {
+                OpenExternalUrl(_availableUpdate.HtmlUrl);
+            }
+        }
+
+        private async void OnUpdateNowClick(object sender, RoutedEventArgs e)
+        {
+            if (_isDownloadingUpdate || _availableUpdate == null)
+            {
+                return;
+            }
+
+            UpdateInfo update = _availableUpdate;
+            _isDownloadingUpdate = true;
+            _updateDownloadCts?.Dispose();
+            _updateDownloadCts = new CancellationTokenSource();
+            CancellationToken ct = _updateDownloadCts.Token;
+
+            UpdateNowButton.IsEnabled = false;
+            UpdateNowButtonText.Text = LocalizationService.Get("Str_Update_Downloading");
+            UpdateLaterButton.Content = LocalizationService.Get("Str_Btn_Cancel");
+            UpdateModalErrorText.Visibility = Visibility.Collapsed;
+            UpdateModalErrorText.Text = string.Empty;
+            UpdateProgressPanel.Visibility = Visibility.Visible;
+            UpdateProgressBar.IsIndeterminate = false;
+            UpdateProgressBar.Value = 0;
+            UpdateProgressText.Text = LocalizationService.Get("Str_Update_ProgressZero");
+
+            var progress = new Progress<DownloadProgressInfo>(info =>
+            {
+                double receivedMb = info.BytesReceived / (1024.0 * 1024.0);
+                if (info.TotalBytes.HasValue && info.TotalBytes.Value > 0)
+                {
+                    double totalMb = info.TotalBytes.Value / (1024.0 * 1024.0);
+                    UpdateProgressBar.IsIndeterminate = false;
+                    UpdateProgressBar.Value = info.Percentage;
+                    UpdateProgressText.Text = LocalizationService.Format(
+                        "Str_Update_ProgressFmt",
+                        info.Percentage,
+                        receivedMb,
+                        totalMb);
+                }
+                else
+                {
+                    UpdateProgressBar.IsIndeterminate = true;
+                    UpdateProgressText.Text = LocalizationService.Format(
+                        "Str_Update_ProgressMbFmt",
+                        receivedMb);
+                }
+            });
+
+            try
+            {
+                string installerPath = await _updateService.DownloadUpdateAsync(update, progress, ct);
+                ct.ThrowIfCancellationRequested();
+
+                var fileInfo = new FileInfo(installerPath);
+                if (!fileInfo.Exists || fileInfo.Length == 0)
+                {
+                    throw new IOException(LocalizationService.Get("Str_Update_ErrCorrupt"));
+                }
+
+                UpdateProgressText.Text = LocalizationService.Get("Str_Update_Launching");
+
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = installerPath,
+                    Arguments = "/SILENT /CLOSEAPPLICATIONS /NORESTART",
+                    UseShellExecute = true
+                });
+
+                _onRequestExit();
+            }
+            catch (OperationCanceledException)
+            {
+                UpdateProgressPanel.Visibility = Visibility.Collapsed;
+                UpdateNowButton.IsEnabled = true;
+                UpdateNowButtonText.Text = LocalizationService.Get("Str_Update_Now");
+                UpdateLaterButton.Content = LocalizationService.Get("Str_Update_Later");
+            }
+            catch (Exception ex)
+            {
+                UpdateProgressPanel.Visibility = Visibility.Collapsed;
+                UpdateModalErrorText.Text = LocalizationService.Format("Str_Update_ErrDownloadFmt", ex.Message);
+                UpdateModalErrorText.Visibility = Visibility.Visible;
+                UpdateNowButton.IsEnabled = true;
+                UpdateNowButtonText.Text = LocalizationService.Get("Str_Update_Retry");
+                UpdateLaterButton.Content = LocalizationService.Get("Str_Update_Later");
+            }
+            finally
+            {
+                _isDownloadingUpdate = false;
+                _updateDownloadCts?.Dispose();
+                _updateDownloadCts = null;
+            }
+        }
+
+        private void OpenExternalUrl(string url)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch
+            {
+                ShowToast(LocalizationService.Get("Str_Toast_LinkError"), "\uE783");
             }
         }
 
@@ -1582,7 +2422,7 @@ namespace WellPaper
 
             _onSaveSettings();
             await _onImageFiltersChanged(100, 100, 100, 0);
-            ShowToast("Фильтры сброшены", "\uE72C");
+            ShowToast(LocalizationService.Get("Str_Toast_FiltersReset"), "\uE72C");
         }
 
         private void OnAutoRotateSettingsChanged(object sender, RoutedEventArgs e)
@@ -1649,7 +2489,7 @@ namespace WellPaper
             _settings.BuiltInFpsLimit = fps;
             _onSaveSettings();
             await _onBuiltInFpsLimitChanged(fps);
-            ShowToast($"Лимит кадров: {fps} FPS", "\uE9D9");
+            ShowToast(LocalizationService.Format("Str_Toast_FpsFmt", fps), "\uE9D9");
         }
 
         private async void OnPauseOnBatteryChanged(object sender, RoutedEventArgs e)
@@ -1663,6 +2503,45 @@ namespace WellPaper
             _settings.PauseOnBattery = enabled;
             _onSaveSettings();
             await _onPauseOnBatteryChanged(enabled);
+        }
+
+        private void OnLanguageChanged(object sender, RoutedEventArgs e)
+        {
+            if (_isInitializing || sender is not RadioButton radio || radio.Tag is not string lang)
+            {
+                return;
+            }
+
+            if (string.Equals(_settings.Language, lang, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(LocalizationService.CurrentLanguage, lang, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            _settings.Language = lang;
+            _onSaveSettings();
+            LocalizationService.ApplyLanguage(lang);
+        }
+
+        private void OnUiLanguageChanged()
+        {
+            ConfigPathText.Text = LocalizationService.Format("Str_About_ConfigPathFmt", _configPath);
+            UpdateLibrarySubtitle();
+            UpdateVolumeLabel((int)Math.Round(VolumeSlider.Value));
+            UpdateSpeedLabel(PlaybackSpeedSlider.Value);
+            UpdateQuickMuteButton((int)Math.Round(VolumeSlider.Value));
+            UpdateInteractiveSettingsPanel();
+            UpdateWindowChromeForState();
+            foreach (WorkshopItem ws in _workshopItems)
+            {
+                ws.RefreshLocalizedProperties();
+            }
+            if (_workshopIsOnline.HasValue)
+            {
+                WorkshopSubtitleText.Text = _workshopIsOnline.Value
+                    ? LocalizationService.Get("Str_Ws_SubtitleOnline")
+                    : LocalizationService.Get("Str_Ws_SubtitleOffline");
+            }
         }
 
         private void OnStartWithWindowsChanged(object sender, RoutedEventArgs e)
@@ -1679,6 +2558,10 @@ namespace WellPaper
                 _isInitializing = true;
                 StartWithWindowsToggle.IsChecked = !enabled;
                 _isInitializing = false;
+                if (StartupService.IsDebugBuildOrPath())
+                {
+                    ShowToast(LocalizationService.Get("Str_Toast_DebugStartup"), "\uE72E");
+                }
                 return;
             }
 
